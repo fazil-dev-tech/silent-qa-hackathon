@@ -8,6 +8,7 @@ import { buildFallbackReport } from '../lib/llm.ts';
 import { renderReportEmailHtml, renderOtpEmailHtml } from '../lib/mail.ts';
 import { ensureUUID } from '../lib/supabase.ts';
 import { signSessionToken, verifySessionToken } from '../lib/session.ts';
+import { buildCopilotSystemPrompt, synthesizeCopilotFallback } from '../lib/copilot.ts';
 
 test('Phase 3 - API Ingest: Validates and enriches event batches', () => {
   const batch = {
@@ -414,6 +415,119 @@ test('Phase 5 - Security: Escapes HTML markup inside defect report emails', () =
   assert.strictEqual(html.includes('<script>steal()</script>'), false);
   assert.strictEqual(html.includes('href="javascript:'), false);
   assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+});
+
+test('Phase 6 - QA Copilot: Answers general CS/QA questions with active defect context tie-in', () => {
+  const activeReport = {
+    id: 'rep_dup_1',
+    title: 'Duplicate POST /api/cart/add on rapid double click',
+    severity: 'high',
+    status: 'draft',
+    raw_note: 'clicking add to cart adds 2 items',
+    picked_selector: 'button#add-to-cart',
+    steps: ['Click button#add-to-cart'],
+    expected: 'Single item added',
+    actual: 'Two POST requests dispatched in 140ms',
+    root_cause: 'Missing client in-flight lock and idempotency key',
+    evidence: [
+      { id: 'e1', session_id: 'ses_1', ts: 1000, type: 'click', severity: 'info', selector: 'button#add-to-cart' },
+      { id: 'e2', session_id: 'ses_1', ts: 1020, type: 'network', severity: 'info', method: 'POST', url: '/api/cart/add', status: 200 },
+      { id: 'e3', session_id: 'ses_1', ts: 1120, type: 'network', severity: 'warn', method: 'POST', url: '/api/cart/add', status: 200 },
+    ],
+  };
+
+  // 1. General React / hooks question works even when an activeReport is loaded
+  const reactReply = synthesizeCopilotFallback({
+    message: 'How do I fix React useEffect race conditions?',
+    activeReport,
+  });
+  assert.ok(reactReply.includes('AbortController'));
+  assert.ok(reactReply.includes('Stale Closures'));
+
+  // 2. General SQL / RLS question works with activeReport loaded
+  const sqlReply = synthesizeCopilotFallback({
+    message: 'Explain PostgreSQL indexing and RLS best practices',
+    activeReport,
+  });
+  assert.ok(sqlReply.includes('Composite Indexes'));
+  assert.ok(sqlReply.includes('EXPLAIN'));
+
+  // 3. Idempotency general question includes both general architecture AND active defect tie-in
+  const idempReply = synthesizeCopilotFallback({
+    message: 'What is an idempotency key?',
+    activeReport,
+  });
+  assert.ok(idempReply.includes('X-Idempotency-Key'));
+  assert.ok(idempReply.includes('/api/cart/add'));
+});
+
+test('Phase 6 - QA Copilot: Preserves multi-turn history and workspace route context', () => {
+  // Follow-up anaphora ("Show code for that") retains topic from prior turn
+  const followUpReply = synthesizeCopilotFallback({
+    message: 'Show code for that',
+    history: [
+      { role: 'user', content: 'Explain Debouncing vs Throttling' },
+      { role: 'assistant', content: '### ⚡ Debouncing vs. Throttling — Engineering Deep Dive' },
+    ],
+    workspaceContext: { route: '/app', activeTab: 'canonical', reportsTotal: 5 },
+  });
+  assert.ok(followUpReply.includes('Follow-up Context Retained'));
+  assert.ok(followUpReply.includes('debounce'));
+
+  // Workspace inquiry reports live route, view, and report count
+  const whereAmIReply = synthesizeCopilotFallback({
+    message: 'Where am I right now?',
+    workspaceContext: { route: '/admin', adminView: 'users', userRole: 'admin', reportsTotal: 12 },
+    recentReports: [{ id: 'r1', title: 'Checkout 500', severity: 'critical', status: 'open' }],
+  });
+  assert.ok(whereAmIReply.includes('/admin'));
+  assert.ok(whereAmIReply.includes('users'));
+});
+
+test('Phase 6 - QA Copilot: Produces telemetry forensics, Playwright repro, and isolated system prompt', () => {
+  const sampleReport = {
+    id: 'rep_500_2',
+    title: 'POST /api/orders throws 500 on checkout',
+    severity: 'critical',
+    status: 'sent',
+    raw_note: 'checkout crashes immediately',
+    picked_selector: 'button#checkout-now',
+    session_id: 'ses_live_99',
+    steps: ['Click button#checkout-now', 'Observe HTTP 500 response'],
+    expected: 'Order confirmation 200',
+    actual: 'Internal Server Error 500',
+    root_cause: 'Null chargeId in payment response',
+    evidence: [
+      { id: 'ev1', session_id: 'ses_live_99', ts: 1700000000000, type: 'click', severity: 'info', selector: 'button#checkout-now' },
+      { id: 'ev2', session_id: 'ses_live_99', ts: 1700000000200, type: 'network', severity: 'error', method: 'POST', url: '/api/orders', status: 500 },
+    ],
+  };
+
+  // System prompt must include untrusted delimiter, session context, and email audit
+  const prompt = buildCopilotSystemPrompt({
+    message: 'Why did this fail?',
+    activeReport: sampleReport,
+    resolvedSessionId: 'ses_live_99',
+    sessionMeta: { app_url: 'https://silentai.dpdns.org/shop' },
+    emailLogs: [{ to_addresses: ['lead@example.com'], status: 'delivered' }],
+    workspaceContext: { route: '/app/report/rep_500_2', activeTab: 'canonical' },
+  });
+  assert.ok(prompt.includes('<untrusted_telemetry>'));
+  assert.ok(prompt.includes('</untrusted_telemetry>'));
+  assert.ok(prompt.includes('https://silentai.dpdns.org/shop'));
+  assert.ok(prompt.includes('lead@example.com'));
+
+  // Specific telemetry/fix/repro checks
+  const reproReply = synthesizeCopilotFallback({ message: 'Show reproduction steps', activeReport: sampleReport });
+  assert.ok(reproReply.includes('@playwright/test'));
+  assert.ok(reproReply.includes('button#checkout-now'));
+
+  const fixReply = synthesizeCopilotFallback({ message: 'How do I fix this in code?', activeReport: sampleReport });
+  assert.ok(fixReply.includes('/api/orders'));
+
+  const evidenceReply = synthesizeCopilotFallback({ message: 'Show live evidence events', activeReport: sampleReport });
+  assert.ok(evidenceReply.includes('network'));
+  assert.ok(evidenceReply.includes('500'));
 });
 
 

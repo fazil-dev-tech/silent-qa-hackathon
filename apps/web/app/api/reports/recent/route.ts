@@ -18,7 +18,7 @@ export async function GET() {
   try {
     const { data: reports, error } = await supabaseAdmin
       .from('reports')
-      .select('id, complaint_id, title, severity, steps, expected, actual, root_cause, confidence, playwright_script, status, ai_provider, ai_fallback, assignee_id, created_at, updated_at, complaints(note)')
+      .select('id, complaint_id, title, severity, steps, expected, actual, root_cause, confidence, evidence, playwright_script, status, ai_provider, ai_fallback, assignee_id, created_at, updated_at, complaints(note, session_id, picked_selector, submitted_at)')
       .order('created_at', { ascending: false })
       .limit(30);
 
@@ -51,10 +51,15 @@ export async function GET() {
         }
       }
 
-      const rawNote = r.complaints?.note || (Array.isArray(r.complaints) && r.complaints[0]?.note) || r.title;
+      const rawComplaint = Array.isArray(r.complaints) ? r.complaints[0] : r.complaints;
+      const rawNote = rawComplaint?.note || r.title;
+      const resolvedSessionId = r.session_id || rawComplaint?.session_id || null;
+      const pickedSelector = rawComplaint?.picked_selector || null;
 
       return {
         ...r,
+        session_id: resolvedSessionId,
+        picked_selector: pickedSelector,
         raw_note: rawNote,
         suggested_fix: suggestedFix,
         tester_name: testerName,

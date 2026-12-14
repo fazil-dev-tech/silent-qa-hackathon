@@ -744,7 +744,17 @@ export default function ReportDetailPage() {
       />
 
       {/* Floating QA Copilot Chat with Live Supabase & Telemetry Context */}
-      <QACopilotChat activeReport={report} sessionId={report?.session_id} />
+      <QACopilotChat
+        activeReport={report}
+        sessionId={report?.session_id}
+        workspaceContext={{
+          route: `/app/report/${id}`,
+          activeTab,
+          selectedSessionId: report?.session_id || null,
+          pickedSelector: report?.picked_selector || null,
+          reportsTotal: 1,
+        }}
+      />
     </div>
   );
 }

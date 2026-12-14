@@ -1724,6 +1724,18 @@ export default function TesterWorkspacePage() {
       <QACopilotChat
         activeReport={selectedReport}
         sessionId={selectedReport?.session_id || selectedSessionId}
+        workspaceContext={{
+          route: '/app',
+          activeTab: activeReportTab,
+          searchQuery: archiveSearch,
+          selectedSessionId: selectedReport?.session_id || selectedSessionId,
+          timeWindowSeconds,
+          pickedSelector,
+          reportsTotal: reports.length,
+          sessionsTotal: sessions.length,
+          userRole: currentUser?.role,
+          userEmail: currentUser?.email,
+        }}
       />
 
       {/* Export Modal */}

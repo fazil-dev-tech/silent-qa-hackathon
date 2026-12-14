@@ -2933,10 +2933,10 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Creator Attribution Pill */}
+            {/* Creator Attribution Showcase */}
             <div
               style={{
-                marginTop: '2.25rem',
+                marginTop: '2.5rem',
                 display: 'flex',
                 justifyContent: 'center',
               }}
@@ -2944,36 +2944,49 @@ export default function HomePage() {
               <div
                 style={{
                   display: 'inline-flex',
+                  flexDirection: 'column',
                   alignItems: 'center',
-                  gap: '0.6rem',
-                  flexWrap: 'wrap',
-                  justifyContent: 'center',
-                  padding: '0.55rem 1.35rem',
-                  borderRadius: '9999px',
-                  background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.78), rgba(30, 41, 59, 0.45))',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  boxShadow: '0 8px 24px -8px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08)',
-                  backdropFilter: 'blur(12px)',
-                  fontFamily: 'monospace',
-                  fontSize: '0.76rem',
-                  letterSpacing: '0.08em',
-                  color: '#94A3B8',
+                  gap: '0.45rem',
+                  padding: '1.2rem 2.75rem',
+                  borderRadius: '18px',
+                  background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(30, 41, 59, 0.72) 50%, rgba(15, 23, 42, 0.92) 100%)',
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  boxShadow:
+                    '0 0 40px -10px rgba(56, 189, 248, 0.35), 0 0 48px -14px rgba(236, 72, 153, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.16)',
+                  backdropFilter: 'blur(16px)',
+                  textAlign: 'center',
                 }}
               >
-                <Code2 size={13} color="#38BDF8" />
-                <span>ENGINEERED, DESIGNED &amp; CRAFTED BY</span>
-                <span
+                <div
                   style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.55rem',
+                    fontFamily: 'monospace',
+                    fontSize: '0.82rem',
                     fontWeight: 700,
-                    background: 'linear-gradient(90deg, #F8FAFC 0%, #38BDF8 50%, #EC4899 100%)',
+                    letterSpacing: '0.18em',
+                    color: '#CBD5E1',
+                  }}
+                >
+                  <Code2 size={15} color="#38BDF8" />
+                  <span>ENGINEERED, DESIGNED &amp; CRAFTED BY</span>
+                  <Sparkles size={15} color="#EC4899" />
+                </div>
+                <div
+                  style={{
+                    fontSize: 'clamp(1.35rem, 2.8vw, 2.05rem)',
+                    fontWeight: 900,
+                    letterSpacing: '0.12em',
+                    lineHeight: 1.15,
+                    background: 'linear-gradient(90deg, #FFFFFF 0%, #38BDF8 48%, #EC4899 100%)',
                     WebkitBackgroundClip: 'text',
                     WebkitTextFillColor: 'transparent',
-                    letterSpacing: '0.1em',
+                    filter: 'drop-shadow(0 0 16px rgba(56, 189, 248, 0.32))',
                   }}
                 >
                   MOHAMED FAZIL PASHA
-                </span>
-                <Sparkles size={13} color="#EC4899" />
+                </div>
               </div>
             </div>
           </div>

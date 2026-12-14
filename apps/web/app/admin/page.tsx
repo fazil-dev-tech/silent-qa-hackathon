@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import ProjectSettingsModal from '@/components/project-settings-modal';
 import AuditLogModal from '@/components/audit-log-modal';
+import QACopilotChat from '@/components/qa-copilot-chat';
 import { supabaseBrowserClient } from '@/lib/supabase';
 
 interface ReportItem {
@@ -1387,6 +1388,19 @@ export default function AdminDashboardPage() {
       <AuditLogModal
         isOpen={auditModalOpen}
         onClose={() => setAuditModalOpen(false)}
+      />
+
+      {/* Context-Aware QA Copilot on Admin Control Plane */}
+      <QACopilotChat
+        workspaceContext={{
+          route: '/admin',
+          adminView,
+          severityFilter,
+          searchQuery,
+          reportsTotal: reports.length,
+          usersTotal: users.length,
+          analyticsRange,
+        }}
       />
     </div>
     </div>

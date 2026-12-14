@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Sparkles,
@@ -19,19 +20,62 @@ import {
   Award,
 } from 'lucide-react';
 
+interface ChatMessageMeta {
+  engine?: string;
+  provider?: string;
+  model?: string;
+  active_report_id?: string | null;
+  active_report_title?: string | null;
+  session_id?: string | null;
+  route?: string | null;
+  events_referenced?: number;
+  evidence_count?: number;
+  fleet_count?: number;
+  global_errors_count?: number;
+  signals?: {
+    duplicate_requests?: number;
+    network_failures?: number;
+    console_errors?: number;
+    unresponsive_buttons?: number;
+  };
+}
+
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   timestamp: number;
+  meta?: ChatMessageMeta;
+}
+
+export interface CopilotWorkspaceContextProp {
+  route?: string;
+  activeTab?: string;
+  adminView?: string;
+  searchQuery?: string;
+  severityFilter?: string;
+  selectedSessionId?: string | null;
+  timeWindowSeconds?: number;
+  pickedSelector?: string | null;
+  reportsTotal?: number;
+  sessionsTotal?: number;
+  usersTotal?: number;
+  analyticsRange?: string;
+  userRole?: string;
+  userEmail?: string;
 }
 
 interface QACopilotChatProps {
   activeReport?: any | null;
   sessionId?: string | null;
+  workspaceContext?: CopilotWorkspaceContextProp | null;
 }
 
-export default function QACopilotChat({ activeReport, sessionId }: QACopilotChatProps) {
+export default function QACopilotChat({ activeReport, sessionId, workspaceContext }: QACopilotChatProps) {
+  const pathname = usePathname();
+  const effectiveRoute = workspaceContext?.route || pathname || '/app';
+  const effectiveSessionId = sessionId || activeReport?.session_id || workspaceContext?.selectedSessionId || null;
+
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [inputMessage, setInputMessage] = useState('');
@@ -42,7 +86,7 @@ export default function QACopilotChat({ activeReport, sessionId }: QACopilotChat
       id: 'welcome',
       role: 'assistant',
       content:
-        '### 👋 Welcome to Silent QA Copilot!\n\nI am your autonomous **Principal QA & Software Architect**, powered by Nemotron-3 Causal AI with live Supabase database and telemetry access.\n\nI can assist you with:\n- **Defect Analysis**: Root-cause hypotheses, telemetry event correlation, and reproduction steps.\n- **General Tech & QA**: Unit/Integration/E2E testing, debouncing, idempotency, React, TypeScript, APIs, and algorithms.\n- **Code-Level Fixes**: Verified code patches to prevent race conditions and 500 exceptions.\n\nTry asking: *"Explain how the defect description was enhanced"*, *"How do I fix this in code?"*, or any general software question!',
+        '### 👋 Welcome to Silent QA Copilot!\n\nI am your **Context-Aware Principal QA & Software Architect** with live Supabase database, session telemetry, and workspace state visibility.\n\nI can assist you with:\n- **Active Defect & Session Forensics**: Root-cause hypotheses, live evidence logs, Playwright reproduction specs, and code patches.\n- **Workspace & Fleet Awareness**: Recent fleet failures, 500 error spikes, dispatch status, and active tab context.\n- **General Software & QA Engineering**: Debouncing vs throttling, idempotency, React hooks, Playwright locators, SQL indexing/RLS, CORS/XSS/Auth, and HTTP resilience.\n\nTry asking a specific question about your current defect or any general software engineering topic!',
       timestamp: Date.now(),
     },
   ]);
@@ -81,14 +125,24 @@ export default function QACopilotChat({ activeReport, sessionId }: QACopilotChat
     setLoading(true);
 
     try {
+      const conversationHistory = messages
+        .filter((m) => m.id !== 'welcome' && m.id !== 'reset')
+        .slice(-8)
+        .map((m) => ({ role: m.role, content: m.content }));
+
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: text,
-          history: messages.slice(-5).map((m) => ({ role: m.role, content: m.content })),
+          history: conversationHistory,
           report_id: activeReport?.id || undefined,
-          session_id: sessionId || undefined,
+          session_id: effectiveSessionId || undefined,
+          workspace_context: {
+            ...workspaceContext,
+            route: effectiveRoute,
+            selectedSessionId: effectiveSessionId,
+          },
         }),
       });
 
@@ -99,6 +153,7 @@ export default function QACopilotChat({ activeReport, sessionId }: QACopilotChat
           role: 'assistant',
           content: data.reply,
           timestamp: Date.now(),
+          meta: data.meta || undefined,
         };
         setMessages((prev) => [...prev, botMsg]);
       } else {
@@ -323,8 +378,8 @@ export default function QACopilotChat({ activeReport, sessionId }: QACopilotChat
               </div>
             </div>
 
-            {/* Active Context Banner */}
-            {activeReport && (
+            {/* Active Context Banner (Always Visible for Workspace Awareness) */}
+            {activeReport ? (
               <div
                 style={{
                   background: 'rgba(2, 132, 199, 0.12)',
@@ -344,13 +399,46 @@ export default function QACopilotChat({ activeReport, sessionId }: QACopilotChat
                 <strong style={{ color: '#7DD3FC', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {activeReport.title}
                 </strong>
+                {effectiveSessionId && (
+                  <span style={{ fontSize: '0.65rem', color: '#94A3B8', fontFamily: 'monospace', flexShrink: 0 }}>
+                    ses:{String(effectiveSessionId).slice(0, 6)}
+                  </span>
+                )}
                 <span style={{ color: '#38BDF8', marginLeft: 'auto', flexShrink: 0, fontWeight: 700 }}>
                   ({activeReport.severity?.toUpperCase()})
                 </span>
               </div>
+            ) : (
+              <div
+                style={{
+                  background: 'rgba(16, 185, 129, 0.08)',
+                  borderBottom: '1px solid rgba(52, 211, 153, 0.2)',
+                  padding: '0.4rem 1.25rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  fontSize: '0.72rem',
+                  color: '#6EE7B7',
+                  overflow: 'hidden',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <span style={{ fontWeight: 800 }}>🧭 Context:</span>
+                <code style={{ color: '#A7F3D0', fontSize: '0.7rem' }}>{effectiveRoute}</code>
+                {(workspaceContext?.activeTab || workspaceContext?.adminView) && (
+                  <span style={{ color: '#94A3B8' }}>
+                    • {workspaceContext.activeTab || workspaceContext.adminView}
+                  </span>
+                )}
+                {typeof workspaceContext?.reportsTotal === 'number' && (
+                  <span style={{ color: '#34D399', marginLeft: 'auto', fontWeight: 700, flexShrink: 0 }}>
+                    {workspaceContext.reportsTotal} reports
+                  </span>
+                )}
+              </div>
             )}
 
-            {/* Quick Prompt Pills Bar */}
+            {/* Quick Prompt Pills Bar (Dynamically prioritized by active context) */}
             <div
               style={{
                 display: 'flex',
@@ -362,16 +450,30 @@ export default function QACopilotChat({ activeReport, sessionId }: QACopilotChat
                 whiteSpace: 'nowrap',
               }}
             >
-              {[
-                'Explain how this defect was enhanced',
-                'What is the root cause hypothesis?',
-                'How do I fix this in code?',
-                'Show reproduction steps',
-                'Explain 85%+ quality criteria',
-                'What is an idempotency key?',
-                'Debouncing vs Throttling',
-                'Unit vs Integration vs E2E',
-              ].map((p, idx) => (
+              {(activeReport
+                ? [
+                    'Explain how this defect was enhanced',
+                    'What is the root cause hypothesis?',
+                    'Show live evidence events',
+                    'How do I fix this in code?',
+                    'Show reproduction steps',
+                    'Debouncing vs Throttling',
+                    'What is an idempotency key?',
+                    'Playwright flaky test best practices',
+                    'Explain 85%+ quality criteria',
+                  ]
+                : [
+                    'Summarize recent fleet defects',
+                    'Any recent 500 errors?',
+                    'Where am I right now?',
+                    'Debouncing vs Throttling',
+                    'What is an idempotency key?',
+                    'Playwright flaky test best practices',
+                    'React useEffect race conditions',
+                    'SQL indexing & RLS',
+                    'Unit vs Integration vs E2E',
+                  ]
+              ).map((p, idx) => (
                 <button
                   key={idx}
                   onClick={() => handleQuickPrompt(p)}
@@ -463,10 +565,29 @@ export default function QACopilotChat({ activeReport, sessionId }: QACopilotChat
                     </div>
 
                     {!isUser && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginTop: '0.35rem', padding: '0 0.35rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.35rem', padding: '0 0.35rem' }}>
                         <span style={{ fontSize: '0.65rem', color: '#64748B' }}>
-                          Nemotron-3 Causal AI
+                          {m.meta?.engine === 'llm'
+                            ? `AI (${m.meta.provider || 'llm'})`
+                            : m.meta
+                            ? 'Context Synthesizer'
+                            : 'Context-Aware Copilot'}
                         </span>
+                        {m.meta && (
+                          <span
+                            style={{
+                              fontSize: '0.63rem',
+                              color: '#38BDF8',
+                              background: 'rgba(56, 189, 248, 0.08)',
+                              border: '1px solid rgba(56, 189, 248, 0.2)',
+                              borderRadius: '9999px',
+                              padding: '0.08rem 0.45rem',
+                            }}
+                          >
+                            {m.meta.events_referenced ?? 0} ev • {m.meta.fleet_count ?? 0} reports
+                            {m.meta.evidence_count ? ` • ${m.meta.evidence_count} evidence` : ''}
+                          </span>
+                        )}
                         <button
                           onClick={() => handleCopyMessage(m.id, m.content)}
                           title="Copy message to clipboard"

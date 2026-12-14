@@ -14,7 +14,7 @@ export async function GET(
     const { id } = await params;
     const { data: report, error } = await supabaseAdmin
       .from('reports')
-      .select('*, complaints(note)')
+      .select('*, complaints(note, session_id, picked_selector, submitted_at)')
       .eq('id', id)
       .maybeSingle();
 
@@ -48,12 +48,19 @@ export async function GET(
       }
     }
 
-    const rawNote = (report as any).complaints?.note || ((report as any).complaints?.[0]?.note) || report.title;
+    const rawComplaint = Array.isArray((report as any).complaints)
+      ? (report as any).complaints[0]
+      : (report as any).complaints;
+    const rawNote = rawComplaint?.note || report.title;
+    const resolvedSessionId = (report as any).session_id || rawComplaint?.session_id || null;
+    const pickedSelector = rawComplaint?.picked_selector || null;
 
     return NextResponse.json({
       success: true,
       report: {
         ...report,
+        session_id: resolvedSessionId,
+        picked_selector: pickedSelector,
         raw_note: rawNote,
         suggested_fix: suggestedFix,
         tester_name: testerName,
