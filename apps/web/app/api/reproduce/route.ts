@@ -3,6 +3,41 @@ import { supabaseAdmin } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
 
+function isAllowedProbeTarget(endpoint: string, req: Request): boolean {
+  try {
+    const parsed = new URL(endpoint);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+
+    const reqHost = req.headers.get('host') || new URL(req.url).host;
+    // Allow explicit same-origin probe (including localhost dev harness)
+    if (reqHost && parsed.host.toLowerCase() === reqHost.toLowerCase()) {
+      return true;
+    }
+
+    const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    // Block cloud metadata, link-local, loopback (non-same-origin), and RFC1918 private networks
+    if (
+      hostname === 'localhost' ||
+      hostname === '0.0.0.0' ||
+      hostname === '::1' ||
+      hostname.endsWith('.internal') ||
+      hostname.endsWith('.local') ||
+      hostname.startsWith('127.') ||
+      hostname.startsWith('10.') ||
+      hostname.startsWith('169.254.') ||
+      hostname.startsWith('192.168.') ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(hostname) ||
+      /^f[cd][0-9a-f]{2}:/i.test(hostname) ||
+      /^fe80:/i.test(hostname)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const { report_id, target_url } = await req.json();
@@ -71,7 +106,15 @@ export async function POST(req: Request) {
 
       const bodyPayload = JSON.stringify({ itemId: 101, qty: 1, probe_nonce: Date.now() });
 
-      try {
+      if (!isAllowedProbeTarget(targetEndpoint, req)) {
+        logs.push({
+          ts: Date.now(),
+          message: `Blocked unsafe probe target URL (${targetEndpoint}). Network probe restricted to public HTTP(S) or active app origin.`,
+          type: 'warn',
+        });
+        detailVerdict = 'Target probe skipped due to SSRF protection policy; synthetic script validated.';
+      } else {
+        try {
         const [res1, res2] = await Promise.all([
           fetch(targetEndpoint, {
             method: firstCall.method,
@@ -110,13 +153,14 @@ export async function POST(req: Request) {
             type: 'warn',
           });
         }
-      } catch (netErr: any) {
-        logs.push({
-          ts: Date.now(),
-          message: `Network probe could not reach ${targetEndpoint}: ${netErr?.message}. Ensure target application is reachable.`,
-          type: 'warn',
-        });
-        detailVerdict = `Target probe unreachable (${netErr?.message}). Synthetic script verified offline.`;
+        } catch (netErr: any) {
+          logs.push({
+            ts: Date.now(),
+            message: `Network probe could not reach ${targetEndpoint}: ${netErr?.message}. Ensure target application is reachable.`,
+            type: 'warn',
+          });
+          detailVerdict = `Target probe unreachable (${netErr?.message}). Synthetic script verified offline.`;
+        }
       }
     } else {
       // General probe

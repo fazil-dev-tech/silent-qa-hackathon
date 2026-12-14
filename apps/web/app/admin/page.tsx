@@ -189,9 +189,9 @@ export default function AdminDashboardPage() {
     (r) => (r.severity === 'critical' || r.severity === 'high') && r.status !== 'verified' && r.status !== 'fixed'
   ).length;
   const sentCount = reports.filter((r) => r.status === 'sent').length;
-  const verifiedCount = reports.filter((r) => r.status === 'verified').length;
+  const verifiedCount = reports.filter((r) => r.status === 'verified' || r.status === 'fixed').length;
   const playwrightCount = reports.filter((r) => !!r.playwright_script).length;
-  const reproductionRate = totalReports > 0 ? Math.round((playwrightCount / totalReports) * 100) : 100;
+  const reproductionRate = totalReports > 0 ? Math.round((playwrightCount / totalReports) * 100) : 0;
 
   // Filtered reports
   const displayReports = reports.filter((r) => {
@@ -254,6 +254,24 @@ export default function AdminDashboardPage() {
       if (res.ok) {
         setReports((prev) => prev.filter((r) => r.id !== reportId));
         setActionMessage('✓ Defect report deleted.');
+      }
+    } catch {
+      //
+    }
+  }
+
+  async function updateUserRole(userId: string, newRole: string) {
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: userId, role: newRole }),
+      });
+      if (res.ok) {
+        setUsers((prev) =>
+          prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u))
+        );
+        setActionMessage(`✓ User role updated to ${newRole.toUpperCase()}`);
       }
     } catch {
       //
@@ -519,7 +537,11 @@ export default function AdminDashboardPage() {
                 )}
               </div>
               <div style={{ fontSize: '0.75rem', marginTop: '0.25rem' }}>
-                {openCriticalCount > 0 ? (
+                {criticalCount === 0 ? (
+                  <span style={{ color: '#94A3B8', fontWeight: 600 }}>
+                    No high/critical defects logged
+                  </span>
+                ) : openCriticalCount > 0 ? (
                   <span style={{ color: '#F87171', fontWeight: 700 }}>
                     ⚠️ {openCriticalCount} requires immediate developer triage
                   </span>
@@ -541,8 +563,8 @@ export default function AdminDashboardPage() {
               <div style={{ fontSize: '2.4rem', fontWeight: 900, color: '#16A34A' }}>
                 {verifiedCount}
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#86EFAC', fontWeight: 600, marginTop: '0.25rem' }}>
-                ✓ {totalReports > 0 ? Math.round((verifiedCount / totalReports) * 100) : 100}% verified in probe
+              <div style={{ fontSize: '0.75rem', color: totalReports > 0 ? '#86EFAC' : '#94A3B8', fontWeight: 600, marginTop: '0.25rem' }}>
+                {totalReports > 0 ? `✓ ${Math.round((verifiedCount / totalReports) * 100)}% verified in probe` : '0 reports logged yet'}
               </div>
             </div>
 
@@ -624,6 +646,27 @@ export default function AdminDashboardPage() {
                   {pill.label}
                 </button>
               ))}
+              {(searchQuery || severityFilter !== 'all') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSeverityFilter('all');
+                  }}
+                  style={{
+                    padding: '0.35rem 0.65rem',
+                    borderRadius: '6px',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    border: '1px solid rgba(56, 189, 248, 0.35)',
+                    background: 'rgba(56, 189, 248, 0.12)',
+                    color: '#38BDF8',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Reset Filters
+                </button>
+              )}
             </div>
           </div>
 
@@ -991,20 +1034,27 @@ export default function AdminDashboardPage() {
                         {user.id.slice(0, 8)}...
                       </td>
                       <td style={{ padding: '0.85rem 1rem' }}>
-                        <span
+                        <select
+                          value={user.role}
+                          onChange={(e) => updateUserRole(user.id, e.target.value)}
+                          aria-label={`Change role for ${user.name}`}
                           style={{
                             fontSize: '0.725rem',
                             fontWeight: 800,
                             textTransform: 'uppercase',
-                            padding: '0.2rem 0.5rem',
-                            borderRadius: '4px',
+                            padding: '0.2rem 0.45rem',
+                            borderRadius: '5px',
                             background: user.role === 'admin' ? 'rgba(220, 38, 38, 0.2)' : user.role === 'lead' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(56, 189, 248, 0.2)',
                             color: user.role === 'admin' ? '#FCA5A5' : user.role === 'lead' ? '#FCD34D' : '#7DD3FC',
                             border: `1px solid ${user.role === 'admin' ? 'rgba(220, 38, 38, 0.35)' : user.role === 'lead' ? 'rgba(245, 158, 11, 0.35)' : 'rgba(56, 189, 248, 0.35)'}`,
+                            cursor: 'pointer',
+                            outline: 'none',
                           }}
                         >
-                          {user.role}
-                        </span>
+                          <option value="tester" style={{ background: '#0D1019', color: '#7DD3FC' }}>TESTER</option>
+                          <option value="lead" style={{ background: '#0D1019', color: '#FCD34D' }}>LEAD</option>
+                          <option value="admin" style={{ background: '#0D1019', color: '#FCA5A5' }}>ADMIN</option>
+                        </select>
                       </td>
                       <td style={{ padding: '0.85rem 1rem' }}>
                         <span
@@ -1201,9 +1251,27 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
                 </div>
-                <div style={{ fontSize: '0.8rem', color: '#94A3B8', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                  <div>• Critical: {analytics.report_analytics?.severity_distribution?.critical} | High: {analytics.report_analytics?.severity_distribution?.high}</div>
-                  <div>• Verified & Fixed: {analytics.report_analytics?.status_distribution?.verified} | Sent: {analytics.report_analytics?.status_distribution?.sent}</div>
+                <div style={{ fontSize: '0.8rem', color: '#94A3B8', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                  {(() => {
+                    const tot = Math.max(1, analytics.report_analytics?.total_reports || 0);
+                    const dist = analytics.report_analytics?.severity_distribution || {};
+                    const critPct = Math.round(((dist.critical || 0) / tot) * 100);
+                    const highPct = Math.round(((dist.high || 0) / tot) * 100);
+                    const medPct = Math.round(((dist.medium || 0) / tot) * 100);
+                    const lowPct = Math.max(0, 100 - critPct - highPct - medPct);
+                    return (
+                      <div>
+                        <div style={{ height: '7px', borderRadius: '9999px', overflow: 'hidden', display: 'flex', background: 'rgba(255,255,255,0.06)', marginBottom: '0.35rem' }}>
+                          <div style={{ width: `${critPct}%`, background: '#EF4444' }} title={`Critical: ${dist.critical || 0}`} />
+                          <div style={{ width: `${highPct}%`, background: '#F97316' }} title={`High: ${dist.high || 0}`} />
+                          <div style={{ width: `${medPct}%`, background: '#FBBF24' }} title={`Medium: ${dist.medium || 0}`} />
+                          <div style={{ width: `${lowPct}%`, background: '#60A5FA' }} title={`Low: ${dist.low || 0}`} />
+                        </div>
+                        <div>• Critical: {dist.critical || 0} | High: {dist.high || 0} | Med: {dist.medium || 0} | Low: {dist.low || 0}</div>
+                      </div>
+                    );
+                  })()}
+                  <div>• Verified &amp; Fixed: {analytics.report_analytics?.status_distribution?.verified} | Sent: {analytics.report_analytics?.status_distribution?.sent}</div>
                 </div>
               </div>
 
@@ -1229,8 +1297,22 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
                 </div>
-                <div style={{ fontSize: '0.8rem', color: '#94A3B8', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                  <div>• Clicks: {analytics.evidence_analytics?.sampled_event_types?.click} | Network: {analytics.evidence_analytics?.sampled_event_types?.network}</div>
+                <div style={{ fontSize: '0.8rem', color: '#94A3B8', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                  {(() => {
+                    const ev = analytics.evidence_analytics?.sampled_event_types || {};
+                    const evSum = Math.max(1, (ev.click || 0) + (ev.network || 0) + (ev.signal || 0) + (ev.dom || 0));
+                    return (
+                      <div>
+                        <div style={{ height: '7px', borderRadius: '9999px', overflow: 'hidden', display: 'flex', background: 'rgba(255,255,255,0.06)', marginBottom: '0.35rem' }}>
+                          <div style={{ width: `${Math.round(((ev.click || 0) / evSum) * 100)}%`, background: '#34D399' }} />
+                          <div style={{ width: `${Math.round(((ev.network || 0) / evSum) * 100)}%`, background: '#38BDF8' }} />
+                          <div style={{ width: `${Math.round(((ev.signal || 0) / evSum) * 100)}%`, background: '#F87171' }} />
+                          <div style={{ width: `${Math.round(((ev.dom || 0) / evSum) * 100)}%`, background: '#A855F7' }} />
+                        </div>
+                        <div>• Clicks: {ev.click || 0} | Network: {ev.network || 0} | Signals: {ev.signal || 0}</div>
+                      </div>
+                    );
+                  })()}
                   <div>• Avg Evidence Snapshot: {analytics.evidence_analytics?.avg_evidence_per_report} events/defect</div>
                 </div>
               </div>

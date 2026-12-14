@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { supabaseAdmin } from '@/lib/supabase';
+import { requireRole } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    const auth = await requireRole(req, ['admin']);
+    if ('errorResponse' in auth) return auth.errorResponse;
     const { data: logs, error } = await supabaseAdmin
       .from('audit_log')
       .select('*')
@@ -32,6 +35,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireRole(req, ['admin']);
+    if ('errorResponse' in auth) return auth.errorResponse;
+
     const { action, target_id, details } = await req.json();
 
     if (!action) {

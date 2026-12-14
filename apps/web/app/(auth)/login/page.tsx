@@ -65,7 +65,11 @@ function AuthForm() {
   // 1. Submit email (+ mobile for registration) to receive OTP
   async function handleSendOtp(e: React.FormEvent) {
     e.preventDefault();
-    if (!email) return;
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setMessage({ text: 'Please enter a valid email address (e.g. name@company.com)', type: 'error' });
+      return;
+    }
 
     if (testerMode === 'register' && (!phone || phone.replace(/\D/g, '').length < 7)) {
       setMessage({ text: 'Please enter a valid mobile number with at least 7 digits', type: 'error' });
@@ -818,7 +822,7 @@ function AuthForm() {
 
         {/* Security Note Footer */}
         <div style={{ textAlign: 'center', marginTop: '1.25rem', fontSize: '0.75rem', color: '#64748B' }}>
-          <span>Protected by SHA-256 OTP Code Verification & Gmail SMTP Transport.</span>
+          <span>Protected by SHA-256 OTP Verification &amp; Encrypted TLS Transport.</span>
         </div>
       </motion.div>
     </div>

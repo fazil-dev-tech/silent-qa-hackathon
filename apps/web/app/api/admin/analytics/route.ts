@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { requireRole } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
   try {
+    const auth = await requireRole(req, ['admin']);
+    if ('errorResponse' in auth) return auth.errorResponse;
     const { searchParams } = new URL(req.url);
     const range = searchParams.get('range') || '30d'; // '7d' | '30d' | '90d' | 'all'
 

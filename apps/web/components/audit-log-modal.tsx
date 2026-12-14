@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, Clock, FileText, CheckCircle, Trash2, Send, RefreshCw, Shield } from 'lucide-react';
+import { X, Clock, FileText, CheckCircle, Trash2, Send, RefreshCw, Shield, Search } from 'lucide-react';
 
 interface AuditLogModalProps {
   isOpen: boolean;
@@ -19,6 +19,8 @@ interface AuditLogEntry {
 export default function AuditLogModal({ isOpen, onClose }: AuditLogModalProps) {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(false);
+  const [actionFilter, setActionFilter] = useState<string>('ALL');
+  const [searchTerm, setSearchTerm] = useState('');
 
   async function fetchAuditLogs() {
     setLoading(true);
@@ -150,18 +152,92 @@ export default function AuditLogModal({ isOpen, onClose }: AuditLogModalProps) {
           </div>
         </div>
 
+        {/* Filter & Search Bar */}
+        <div
+          style={{
+            padding: '0.75rem 1.75rem',
+            borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+            background: 'rgba(255, 255, 255, 0.02)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.65rem',
+          }}
+        >
+          <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+            {[
+              { id: 'ALL', label: 'All' },
+              { id: 'REPORT_SYNTHESIZED', label: 'Synthesized' },
+              { id: 'REPORT_DISPATCHED_EMAIL', label: 'Email Sent' },
+              { id: 'REPORT_UPDATED', label: 'Updated' },
+              { id: 'ADMIN_USER_UPDATED', label: 'Users' },
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setActionFilter(f.id)}
+                style={{
+                  padding: '0.25rem 0.6rem',
+                  borderRadius: '9999px',
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  border: actionFilter === f.id ? '1px solid #DC2626' : '1px solid rgba(255, 255, 255, 0.1)',
+                  background: actionFilter === f.id ? 'rgba(220, 38, 38, 0.25)' : 'rgba(255, 255, 255, 0.04)',
+                  color: actionFilter === f.id ? '#FCA5A5' : '#94A3B8',
+                }}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ position: 'relative', minWidth: '180px', flex: '0 1 220px' }}>
+            <Search size={12} color="#94A3B8" style={{ position: 'absolute', left: '0.6rem', top: '50%', transform: 'translateY(-50%)' }} />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Filter audit logs..."
+              style={{
+                width: '100%',
+                padding: '0.32rem 0.6rem 0.32rem 1.7rem',
+                borderRadius: '6px',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                background: 'rgba(255, 255, 255, 0.04)',
+                color: '#F8FAFC',
+                fontSize: '0.75rem',
+                outline: 'none',
+              }}
+            />
+          </div>
+        </div>
+
         {/* Content list */}
         <div style={{ flex: 1, padding: '1.25rem 1.75rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
           {loading && logs.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '2rem', color: '#94A3B8', fontSize: '0.85rem' }}>
               Fetching audit records from database...
             </div>
-          ) : logs.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '2rem', color: '#94A3B8', fontSize: '0.85rem' }}>
-              No audit records logged yet. Operations will appear here automatically.
-            </div>
-          ) : (
-            logs.map((log) => (
+          ) : (() => {
+            const filteredLogs = logs.filter((log) => {
+              if (actionFilter !== 'ALL' && log.action !== actionFilter) return false;
+              if (searchTerm.trim()) {
+                const q = searchTerm.toLowerCase();
+                const hay = `${log.action} ${log.target_id || ''} ${log.details?.title || ''}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+              }
+              return true;
+            });
+            if (filteredLogs.length === 0) {
+              return (
+                <div style={{ textAlign: 'center', padding: '2rem', color: '#94A3B8', fontSize: '0.85rem' }}>
+                  No matching audit records found.
+                </div>
+              );
+            }
+            return filteredLogs.map((log) => (
               <div
                 key={log.id}
                 style={{
@@ -198,8 +274,8 @@ export default function AuditLogModal({ isOpen, onClose }: AuditLogModalProps) {
                   {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                 </div>
               </div>
-            ))
-          )}
+            ));
+          })()}
         </div>
 
         {/* Footer */}

@@ -187,6 +187,7 @@ export default function EnhancementCriteriaModal({
           style={{
             display: 'flex',
             gap: '0.5rem',
+            flexWrap: 'wrap',
             padding: '0.75rem 1.75rem',
             background: 'rgba(255, 255, 255, 0.02)',
             borderBottom: '1px solid rgba(255, 255, 255, 0.08)',

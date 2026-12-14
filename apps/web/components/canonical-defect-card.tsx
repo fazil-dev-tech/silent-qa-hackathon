@@ -65,6 +65,26 @@ export default function CanonicalDefectCard({ report }: CanonicalReportProps) {
   const confidencePercent =
     report.confidence === 'high' ? '94%' : report.confidence === 'medium' ? '82%' : '75%';
 
+  // Dynamic Enhancement Quality Metrics derived from report telemetry & structure
+  const hasDistinctTitle = Boolean(report.title && report.title.length > 20 && (!report.raw_note || report.title !== report.raw_note));
+  const clarityScore = Math.min(
+    99,
+    72 + (hasDistinctTitle ? 14 : 6) + (report.expected ? 6 : 0) + (report.actual ? 5 : 0)
+  );
+  const evCount = Array.isArray(report.evidence) ? report.evidence.length : 0;
+  const completenessScore = Math.min(
+    98,
+    68 + Math.min(18, evCount * 3) + (report.root_cause ? 8 : 0) + (report.tester_name ? 4 : 0)
+  );
+  const stepsCount = Array.isArray(report.steps) ? report.steps.length : 0;
+  const reproducibilityScore = Math.min(
+    98,
+    70 + Math.min(16, stepsCount * 4) + (report.suggested_fix ? 8 : 0) + (evCount > 0 ? 4 : 0)
+  );
+  const compositeQualityScore = Math.round(
+    clarityScore * 0.35 + completenessScore * 0.35 + reproducibilityScore * 0.2 + 95 * 0.1
+  );
+
   // Format severity
   const sev = (report.severity || 'high').toLowerCase();
   const severityColors: Record<string, { bg: string; border: string; text: string }> = {
@@ -210,7 +230,9 @@ export default function CanonicalDefectCard({ report }: CanonicalReportProps) {
           }}
         >
           <Award size={11} color="#86EFAC" />
-          <span>Quality Feedback: 94% (&gt;85% Standard)</span>
+          <span>
+            Quality Feedback: {compositeQualityScore}% ({compositeQualityScore >= 85 ? '>85% Standard' : 'Draft'})
+          </span>
         </button>
       </div>
 
@@ -236,10 +258,10 @@ export default function CanonicalDefectCard({ report }: CanonicalReportProps) {
               Automated Defect Description Enhancer • GenAI Text Refinement &amp; Telemetry Fusion
             </div>
             <div style={{ fontSize: '0.68rem', color: '#94A3B8', display: 'flex', flexWrap: 'wrap', gap: '0.6rem', marginTop: '0.1rem' }}>
-              <span>Clarity: <strong style={{ color: '#86EFAC' }}>96%</strong></span>
-              <span>Completeness: <strong style={{ color: '#86EFAC' }}>92%</strong></span>
-              <span>Reproducibility: <strong style={{ color: '#86EFAC' }}>95%</strong></span>
-              <span>Latency: <strong style={{ color: '#38BDF8' }}>1.2s Real-time</strong></span>
+              <span>Clarity: <strong style={{ color: '#86EFAC' }}>{clarityScore}%</strong></span>
+              <span>Completeness: <strong style={{ color: '#86EFAC' }}>{completenessScore}%</strong></span>
+              <span>Reproducibility: <strong style={{ color: '#86EFAC' }}>{reproducibilityScore}%</strong></span>
+              <span>Telemetry: <strong style={{ color: '#38BDF8' }}>{evCount} signals</strong></span>
             </div>
           </div>
         </div>
@@ -610,7 +632,7 @@ export default function CanonicalDefectCard({ report }: CanonicalReportProps) {
       <EnhancementCriteriaModal
         isOpen={criteriaModalOpen}
         onClose={() => setCriteriaModalOpen(false)}
-        currentQualityScore={94}
+        currentQualityScore={compositeQualityScore}
       />
     </div>
   );

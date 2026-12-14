@@ -11,12 +11,14 @@ interface ProjectSettingsModalProps {
 export default function ProjectSettingsModal({ isOpen, onClose }: ProjectSettingsModalProps) {
   const [copiedKey, setCopiedKey] = useState(false);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
+  const [envTarget, setEnvTarget] = useState<'cloud' | 'local'>('cloud');
 
   if (!isOpen) return null;
 
   const projectToken = 'sqa_live_demo_key_2026';
   const projectId = '33333333-3333-3333-3333-333333333333';
-  const apiEndpoint = typeof window !== 'undefined' ? `${window.location.origin}/api/ingest` : (process.env.NEXT_PUBLIC_APP_URL ? `${process.env.NEXT_PUBLIC_APP_URL}/api/ingest` : 'http://localhost:3000/api/ingest');
+  const originUrl = typeof window !== 'undefined' ? `${window.location.origin}/api/ingest` : 'https://hhhcct.vercel.app/api/ingest';
+  const apiEndpoint = envTarget === 'cloud' ? originUrl : 'http://localhost:3000/api/ingest';
 
   const extensionConfigJson = JSON.stringify(
     {
@@ -57,6 +59,9 @@ export default function ProjectSettingsModal({ isOpen, onClose }: ProjectSetting
         style={{
           width: '100%',
           maxWidth: '680px',
+          maxHeight: '90vh',
+          display: 'flex',
+          flexDirection: 'column',
           background: 'rgba(13, 16, 25, 0.98)',
           border: '1px solid rgba(255, 255, 255, 0.12)',
           borderRadius: '18px',
@@ -98,7 +103,7 @@ export default function ProjectSettingsModal({ isOpen, onClose }: ProjectSetting
         </div>
 
         {/* Content */}
-        <div style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+        <div style={{ padding: '1.5rem 1.75rem', display: 'flex', flexDirection: 'column', gap: '1.35rem', overflowY: 'auto' }}>
           {/* Project Details */}
           <div>
             <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
@@ -137,7 +142,7 @@ export default function ProjectSettingsModal({ isOpen, onClose }: ProjectSetting
             <h4 style={{ fontSize: '0.85rem', fontWeight: 800, color: '#F8FAFC', marginBottom: '0.75rem' }}>
               Carrier-Grade Service Connections
             </h4>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '0.8rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem', fontSize: '0.8rem' }}>
               <div>
                 <span style={{ color: '#94A3B8' }}>Database:</span>{' '}
                 <strong style={{ color: '#34D399' }}>Supabase PostgreSQL (Live)</strong>
@@ -159,18 +164,52 @@ export default function ProjectSettingsModal({ isOpen, onClose }: ProjectSetting
 
           {/* Chrome Extension Setup Snippet */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.35rem' }}>
               <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>
                 Chrome Extension Configuration:
               </label>
-              <button
-                onClick={() => copyText(extensionConfigJson, 'snippet')}
-                className="btn-secondary"
-                style={{ fontSize: '0.725rem', padding: '0.25rem 0.6rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}
-              >
-                {copiedSnippet ? <Check size={12} color="#16A34A" /> : <Copy size={12} />}
-                <span>{copiedSnippet ? 'Copied Config!' : 'Copy Config'}</span>
-              </button>
+              <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={() => setEnvTarget('cloud')}
+                  style={{
+                    padding: '0.2rem 0.5rem',
+                    borderRadius: '5px',
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    border: envTarget === 'cloud' ? '1px solid #38BDF8' : '1px solid rgba(255, 255, 255, 0.12)',
+                    background: envTarget === 'cloud' ? 'rgba(56, 189, 248, 0.18)' : 'rgba(255, 255, 255, 0.04)',
+                    color: envTarget === 'cloud' ? '#38BDF8' : '#94A3B8',
+                  }}
+                >
+                  Active Host
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEnvTarget('local')}
+                  style={{
+                    padding: '0.2rem 0.5rem',
+                    borderRadius: '5px',
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    border: envTarget === 'local' ? '1px solid #16A34A' : '1px solid rgba(255, 255, 255, 0.12)',
+                    background: envTarget === 'local' ? 'rgba(22, 163, 74, 0.2)' : 'rgba(255, 255, 255, 0.04)',
+                    color: envTarget === 'local' ? '#4ADE80' : '#94A3B8',
+                  }}
+                >
+                  Local Dev
+                </button>
+                <button
+                  onClick={() => copyText(extensionConfigJson, 'snippet')}
+                  className="btn-secondary"
+                  style={{ fontSize: '0.725rem', padding: '0.25rem 0.6rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}
+                >
+                  {copiedSnippet ? <Check size={12} color="#16A34A" /> : <Copy size={12} />}
+                  <span>{copiedSnippet ? 'Copied Config!' : 'Copy Config'}</span>
+                </button>
+              </div>
             </div>
             <pre style={{ background: '#07080A', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#E2E8F0', padding: '0.85rem', borderRadius: '8px', fontSize: '0.785rem', lineHeight: 1.4 }}>
               <code>{extensionConfigJson}</code>

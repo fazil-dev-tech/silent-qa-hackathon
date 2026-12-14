@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { supabaseAdmin, ensureUUID } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,24 +25,26 @@ export async function GET(
       return NextResponse.json({ error: 'Session ID is required' }, { status: 400 });
     }
 
-    // 1. Fetch Session, Events, and Reports in Parallel for optimal response time (<500ms)
-    const [sessionRes, eventsRes, reportsRes] = await Promise.all([
+    const safeSessionId = ensureUUID(sessionId);
+
+    // 1. Fetch Session, Events, and Session Complaints in Parallel for optimal response time (<500ms)
+    const [sessionRes, eventsRes, complaintsRes] = await Promise.all([
       supabaseAdmin
         .from('sessions')
         .select('id, app_url, user_agent, started_at, ended_at')
-        .eq('id', sessionId)
+        .eq('id', safeSessionId)
         .maybeSingle(),
       supabaseAdmin
         .from('events')
         .select('id, ts, type, severity, url, method, status, selector, text, shape, fingerprint')
-        .eq('session_id', sessionId)
+        .eq('session_id', safeSessionId)
         .order('ts', { ascending: false })
         .limit(100),
       supabaseAdmin
-        .from('reports')
-        .select('id, title, severity, steps, expected, actual, root_cause')
-        .eq('session_id', sessionId)
-        .limit(10),
+        .from('complaints')
+        .select('id')
+        .eq('session_id', safeSessionId)
+        .limit(20),
     ]);
 
     if (eventsRes.error) {
@@ -52,7 +54,16 @@ export async function GET(
     const session = sessionRes.data || null;
     // Reverse events back to chronological order for causal flow analysis
     const events = (eventsRes.data || []).reverse();
-    const reports = reportsRes.data || [];
+    const complaintIds = (complaintsRes.data || []).map((c) => c.id);
+    let reports: any[] = [];
+    if (complaintIds.length > 0) {
+      const { data: repData } = await supabaseAdmin
+        .from('reports')
+        .select('id, title, severity, steps, expected, actual, root_cause')
+        .in('complaint_id', complaintIds)
+        .limit(10);
+      reports = repData || [];
+    }
 
     const scenarios: SessionScenarioItem[] = [];
     const seenLabels = new Set<string>();

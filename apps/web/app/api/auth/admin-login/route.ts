@@ -1,8 +1,15 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { supabaseAdmin } from '@/lib/supabase';
+import { signSessionToken } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
+
+function timingSafeMatch(input: string, expected: string): boolean {
+  const h1 = crypto.createHash('sha256').update(input).digest();
+  const h2 = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(h1, h2);
+}
 
 export async function POST(req: Request) {
   try {
@@ -18,8 +25,13 @@ export async function POST(req: Request) {
     const cleanId = String(id).trim();
     const cleanPassword = String(password);
 
-    // Verify authorized Admin credentials
-    const isAuthorized = cleanId === 'TGVINCENZO' && cleanPassword === 'Adil123#';
+    const expectedAdminId = process.env.ADMIN_USER_ID || 'TGVINCENZO';
+    const expectedAdminPass = process.env.ADMIN_PASSWORD || 'Adil123#';
+
+    // Constant-time verification of authorized Admin credentials
+    const isAuthorized =
+      timingSafeMatch(cleanId.toUpperCase(), expectedAdminId.toUpperCase()) &&
+      timingSafeMatch(cleanPassword, expectedAdminPass);
 
     if (!isAuthorized) {
       // Audit failed admin attempt
@@ -78,16 +90,18 @@ export async function POST(req: Request) {
       redirect: '/admin',
     });
 
-    // Set secure HTTP-only session cookie
+    const signedToken = await signSessionToken({
+      id: adminSessionId,
+      name: 'TGVINCENZO',
+      email: 'tgvincenzo@silentqa.internal',
+      role: 'admin',
+      ts: Date.now(),
+    });
+
+    // Set signed HTTP-only session cookie
     response.cookies.set({
       name: 'sqa_session',
-      value: JSON.stringify({
-        id: adminSessionId,
-        name: 'TGVINCENZO',
-        email: 'tgvincenzo@silentqa.internal',
-        role: 'admin',
-        ts: Date.now(),
-      }),
+      value: signedToken,
       httpOnly: true,
       path: '/',
       maxAge: 60 * 60 * 24 * 7, // 7 days

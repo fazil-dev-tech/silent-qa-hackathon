@@ -184,11 +184,11 @@ export async function POST(req: Request) {
         id: crypto.randomUUID(),
         action: 'REPORT_SYNTHESIZED',
         target_id: reportId,
-        actor_email: tester_name || 'tester@silentqa.local',
         details: {
           title: fullReport.title,
           severity: fullReport.severity,
           is_fallback: isFallback,
+          actor_email: tester_name || 'tester@silentqa.local',
           tester_name: tester_name || 'Engineer #1',
           device_tag: device_tag || 'Station-01',
           session_id: safeSessionId,

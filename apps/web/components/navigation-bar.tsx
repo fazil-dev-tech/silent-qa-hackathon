@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { User, LogOut, ShieldCheck, ChevronRight, Sparkles, KeyRound, Download, Puzzle } from 'lucide-react';
+import { User, LogOut, ShieldCheck, ChevronRight, Sparkles, KeyRound, Download, Puzzle, Menu, X } from 'lucide-react';
 import ExtensionInstallModal from '@/components/extension-install-modal';
 
 interface AuthUser {
@@ -21,6 +21,7 @@ export default function NavigationBar() {
   const [loading, setLoading] = useState(true);
   const [signingOut, setSigningOut] = useState(false);
   const [extensionModalOpen, setExtensionModalOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   async function checkSession() {
     try {
@@ -44,6 +45,7 @@ export default function NavigationBar() {
 
   useEffect(() => {
     checkSession();
+    setMobileMenuOpen(false);
   }, [pathname]);
 
   async function handleSignOut() {
@@ -264,6 +266,26 @@ export default function NavigationBar() {
 
       {/* Right Controls */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'nowrap', justifyContent: 'flex-end', flexShrink: 0 }}>
+        {/* Mobile Navigation Drawer Toggle (<768px) */}
+        <button
+          type="button"
+          className="mobile-nav-trigger"
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
+          aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          style={{
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: mobileMenuOpen ? 'rgba(220, 38, 38, 0.2)' : 'rgba(255, 255, 255, 0.06)',
+            border: mobileMenuOpen ? '1px solid rgba(220, 38, 38, 0.45)' : '1px solid rgba(255, 255, 255, 0.12)',
+            color: '#F8FAFC',
+            padding: '0.34rem 0.5rem',
+            borderRadius: '6px',
+            cursor: 'pointer',
+          }}
+        >
+          {mobileMenuOpen ? <X size={16} /> : <Menu size={16} />}
+        </button>
+
         {/* Chrome Extension Download Button */}
         <button
           onClick={() => setExtensionModalOpen(true)}
@@ -441,6 +463,90 @@ export default function NavigationBar() {
         )}
       </div>
     </header>
+
+    {/* Mobile Slide-Down Navigation Drawer (<768px) */}
+    {mobileMenuOpen && (
+      <div
+        className="mobile-nav-trigger"
+        style={{
+          position: 'sticky',
+          top: '57px',
+          zIndex: 49,
+          flexDirection: 'column',
+          gap: '0.4rem',
+          padding: '0.85rem 1rem',
+          background: 'rgba(10, 12, 18, 0.96)',
+          backdropFilter: 'blur(24px)',
+          WebkitBackdropFilter: 'blur(24px)',
+          borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+          boxShadow: '0 16px 32px rgba(0, 0, 0, 0.75)',
+        }}
+      >
+        <Link
+          href="/"
+          onClick={() => setMobileMenuOpen(false)}
+          style={{
+            padding: '0.55rem 0.75rem',
+            borderRadius: '8px',
+            fontSize: '0.88rem',
+            fontWeight: 700,
+            color: pathname === '/' ? '#FCA5A5' : '#E2E8F0',
+            background: pathname === '/' ? 'rgba(220, 38, 38, 0.15)' : 'rgba(255, 255, 255, 0.03)',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+          }}
+        >
+          Overview
+        </Link>
+        {user && (
+          <Link
+            href="/app"
+            onClick={() => setMobileMenuOpen(false)}
+            style={{
+              padding: '0.55rem 0.75rem',
+              borderRadius: '8px',
+              fontSize: '0.88rem',
+              fontWeight: 700,
+              color: pathname?.startsWith('/app') ? '#FCA5A5' : '#E2E8F0',
+              background: pathname?.startsWith('/app') ? 'rgba(220, 38, 38, 0.15)' : 'rgba(255, 255, 255, 0.03)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+            }}
+          >
+            Tester Workspace
+          </Link>
+        )}
+        {isAdmin && (
+          <Link
+            href="/admin"
+            onClick={() => setMobileMenuOpen(false)}
+            style={{
+              padding: '0.55rem 0.75rem',
+              borderRadius: '8px',
+              fontSize: '0.88rem',
+              fontWeight: 700,
+              color: pathname === '/admin' ? '#FCA5A5' : '#E2E8F0',
+              background: pathname === '/admin' ? 'rgba(220, 38, 38, 0.15)' : 'rgba(255, 255, 255, 0.03)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+            }}
+          >
+            Admin Console
+          </Link>
+        )}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.4rem',
+            fontSize: '0.75rem',
+            color: '#4ADE80',
+            padding: '0.35rem 0.75rem 0',
+            fontWeight: 700,
+          }}
+        >
+          <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#16A34A' }} />
+          <span>Live Cloud Telemetry Online</span>
+        </div>
+      </div>
+    )}
 
     <ExtensionInstallModal
       isOpen={extensionModalOpen}

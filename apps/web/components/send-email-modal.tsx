@@ -333,19 +333,38 @@ export default function SendEmailModal({
             <>
               {/* Recipient Input Area */}
               <div style={{ marginBottom: '1.25rem' }}>
-                <label
-                  style={{
-                    display: 'block',
-                    fontSize: '0.75rem',
-                    fontWeight: 800,
-                    color: '#F87171',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.06em',
-                    marginBottom: '0.45rem',
-                  }}
-                >
-                  Enter Recipient Email Address(es):
-                </label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
+                  <label
+                    style={{
+                      display: 'block',
+                      fontSize: '0.75rem',
+                      fontWeight: 800,
+                      color: '#F87171',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.06em',
+                      margin: 0,
+                    }}
+                  >
+                    Enter Recipient Email Address(es) ({recipients.length}):
+                  </label>
+                  {recipients.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setRecipients([])}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#94A3B8',
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        textDecoration: 'underline',
+                      }}
+                    >
+                      Clear All
+                    </button>
+                  )}
+                </div>
 
                 {/* Recipient Chips Container */}
                 <div
@@ -397,6 +416,7 @@ export default function SendEmailModal({
 
                   <input
                     type="email"
+                    className="no-focus-ring"
                     value={newEmailInput}
                     onChange={(e) => setNewEmailInput(e.target.value)}
                     onKeyDown={(e) => {

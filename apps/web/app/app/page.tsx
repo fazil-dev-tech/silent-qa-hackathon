@@ -103,7 +103,8 @@ export default function TesterWorkspacePage() {
   // Active Report Tab (Single active tab)
   const [activeReportTab, setActiveReportTab] = useState<'canonical' | 'overview' | 'timeline' | 'playwright'>('canonical');
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
-  const [showHistoryShelf, setShowHistoryShelf] = useState(false);
+  const [showHistoryShelf, setShowHistoryShelf] = useState(true);
+  const [archiveSearch, setArchiveSearch] = useState('');
 
   // Reproduction probe state
   const [runningProbe, setRunningProbe] = useState(false);
@@ -341,6 +342,23 @@ export default function TesterWorkspacePage() {
     navigator.clipboard.writeText(cmd);
     setCopiedCmd(true);
     setTimeout(() => setCopiedCmd(false), 2000);
+  }
+
+  async function handleUpdateReportStatus(reportId: string, newStatus: string) {
+    try {
+      const res = await fetch(`/api/reports/${reportId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      if (res.ok) {
+        setReports((prev) => prev.map((r) => (r.id === reportId ? { ...r, status: newStatus } : r)));
+        setSelectedReport((prev) => (prev && prev.id === reportId ? { ...prev, status: newStatus } : prev));
+        setActionMessage(`✓ Defect status updated to ${newStatus.toUpperCase()}`);
+      }
+    } catch (err: any) {
+      setActionMessage(`Status update failed: ${err?.message}`);
+    }
   }
 
   async function handleDeleteReport(reportId: string) {
@@ -677,12 +695,23 @@ export default function TesterWorkspacePage() {
 
               {/* Observed Defect / Complaint Note */}
               <div style={{ marginBottom: '1rem' }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 800, color: '#E2E8F0', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.35rem' }}>
-                  Observed Defect / Complaint Note:
-                </label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                  <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#E2E8F0', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Observed Defect / Complaint Note:
+                  </label>
+                  <span style={{ fontSize: '0.66rem', color: '#64748B', fontFamily: 'monospace' }}>
+                    Ctrl/Cmd + Enter
+                  </span>
+                </div>
                 <textarea
                   value={testNote}
                   onChange={(e) => setTestNote(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && testNote.trim() && !submitting) {
+                      e.preventDefault();
+                      handleEnhanceDefect();
+                    }
+                  }}
                   placeholder="e.g. Save Draft button not responding to multiple clicks / returns 500"
                   rows={3}
                   style={{
@@ -1096,17 +1125,69 @@ export default function TesterWorkspacePage() {
           {/* RIGHT COLUMN: ACTIVE DEFECT REPORT STATION                       */}
           {/* ================================================================ */}
           <div>
+            {/* Quick-Switch Bar for Latest Reports */}
+            {reports.length > 1 && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  marginBottom: '0.75rem',
+                  overflowX: 'auto',
+                  paddingBottom: '0.2rem',
+                }}
+              >
+                <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#64748B', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
+                  Quick Switch:
+                </span>
+                {reports.slice(0, 4).map((r) => {
+                  const active = selectedReport?.id === r.id;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedReport(r);
+                        setCompletedSteps([]);
+                        setProbeResult(null);
+                      }}
+                      title={r.title}
+                      style={{
+                        padding: '0.25rem 0.6rem',
+                        borderRadius: '9999px',
+                        fontSize: '0.7rem',
+                        fontWeight: active ? 800 : 600,
+                        border: active ? '1px solid #DC2626' : '1px solid rgba(255, 255, 255, 0.1)',
+                        background: active ? 'rgba(220, 38, 38, 0.2)' : 'rgba(255, 255, 255, 0.04)',
+                        color: active ? '#FCA5A5' : '#94A3B8',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                        maxWidth: '210px',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {r.title}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {selectedReport ? (
               <div className="glass-panel" style={{ padding: 'clamp(0.85rem, 2vw, 1.35rem)' }}>
                 {/* Header Strip with Badges */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.65rem' }}>
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.35rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
                       <span className={`badge-severity severity-${selectedReport.severity}`}>
                         {selectedReport.severity.toUpperCase()}
                       </span>
 
-                      <span
+                      <select
+                        value={selectedReport.status}
+                        onChange={(e) => handleUpdateReportStatus(selectedReport.id, e.target.value)}
+                        aria-label="Update defect status"
                         style={{
                           fontSize: '0.7rem',
                           fontWeight: 800,
@@ -1115,10 +1196,18 @@ export default function TesterWorkspacePage() {
                           background: selectedReport.status === 'verified' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(56, 189, 248, 0.15)',
                           color: selectedReport.status === 'verified' ? '#4ADE80' : '#38BDF8',
                           border: `1px solid ${selectedReport.status === 'verified' ? 'rgba(16, 185, 129, 0.35)' : 'rgba(56, 189, 248, 0.35)'}`,
+                          cursor: 'pointer',
+                          outline: 'none',
                         }}
                       >
-                        {selectedReport.status === 'verified' ? '✓ REPRODUCED & VERIFIED' : selectedReport.status.toUpperCase()}
-                      </span>
+                        <option value="draft" style={{ background: '#0D1019', color: '#F8FAFC' }}>DRAFT</option>
+                        <option value="approved" style={{ background: '#0D1019', color: '#F8FAFC' }}>APPROVED</option>
+                        <option value="sent" style={{ background: '#0D1019', color: '#F8FAFC' }}>SENT</option>
+                        <option value="open" style={{ background: '#0D1019', color: '#F8FAFC' }}>OPEN</option>
+                        <option value="in_progress" style={{ background: '#0D1019', color: '#F8FAFC' }}>IN PROGRESS</option>
+                        <option value="fixed" style={{ background: '#0D1019', color: '#F8FAFC' }}>FIXED</option>
+                        <option value="verified" style={{ background: '#0D1019', color: '#4ADE80' }}>✓ VERIFIED</option>
+                      </select>
 
                       {!selectedReport.ai_fallback && (
                         <span style={{ fontSize: '0.7rem', color: '#F87171', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
@@ -1437,7 +1526,7 @@ export default function TesterWorkspacePage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                         <Terminal size={17} color="#DC2626" />
-                        <h4 style={{ fontSize: '1rem', fontWeight: 800, color: '#0F172A', margin: 0 }}>
+                        <h4 style={{ fontSize: '1rem', fontWeight: 800, color: '#F8FAFC', margin: 0 }}>
                           Synthesized Playwright Reproduction Test
                         </h4>
                       </div>
@@ -1550,24 +1639,52 @@ export default function TesterWorkspacePage() {
         {/* PAST TESTED REPORTS ARCHIVE (ACCORDION / SHELF)                      */}
         {/* ==================================================================== */}
         <section style={{ borderTop: '1px solid rgba(220, 38, 38, 0.15)', paddingTop: '2.5rem', marginTop: '2.5rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <History size={18} color="#DC2626" />
               <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#F8FAFC' }}>
                 Tested Defect Reports Archive ({reports.length})
               </h3>
             </div>
-            <button
-              onClick={() => setShowHistoryShelf(!showHistoryShelf)}
-              style={{ background: 'none', border: 'none', color: '#F87171', fontSize: '0.82rem', cursor: 'pointer', fontWeight: 700 }}
-            >
-              {showHistoryShelf ? 'Collapse Archive ▲' : 'Expand Archive ▼'}
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              {showHistoryShelf && reports.length > 0 && (
+                <div style={{ position: 'relative' }}>
+                  <Search size={13} color="#94A3B8" style={{ position: 'absolute', left: '0.6rem', top: '50%', transform: 'translateY(-50%)' }} />
+                  <input
+                    type="text"
+                    value={archiveSearch}
+                    onChange={(e) => setArchiveSearch(e.target.value)}
+                    placeholder="Filter archive..."
+                    style={{
+                      padding: '0.32rem 0.65rem 0.32rem 1.75rem',
+                      borderRadius: '6px',
+                      border: '1px solid rgba(255, 255, 255, 0.12)',
+                      background: 'rgba(255, 255, 255, 0.04)',
+                      color: '#F8FAFC',
+                      fontSize: '0.76rem',
+                      outline: 'none',
+                    }}
+                  />
+                </div>
+              )}
+              <button
+                onClick={() => setShowHistoryShelf(!showHistoryShelf)}
+                style={{ background: 'none', border: 'none', color: '#F87171', fontSize: '0.82rem', cursor: 'pointer', fontWeight: 700 }}
+              >
+                {showHistoryShelf ? 'Collapse Archive ▲' : 'Expand Archive ▼'}
+              </button>
+            </div>
           </div>
 
           {showHistoryShelf && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '1rem' }}>
-              {reports.map((r) => (
+              {reports
+                .filter((r) => {
+                  if (!archiveSearch.trim()) return true;
+                  const q = archiveSearch.toLowerCase();
+                  return `${r.title} ${r.severity} ${r.root_cause || ''} ${r.actual || ''}`.toLowerCase().includes(q);
+                })
+                .map((r) => (
                 <div
                   key={r.id}
                   onClick={() => {

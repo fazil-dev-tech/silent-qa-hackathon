@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { supabaseAdmin } from '@/lib/supabase';
+import { signSessionToken } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,11 +54,27 @@ export async function POST(req: Request) {
       );
     }
 
+    // 2b. Enforce max verification attempt lockout (5 attempts)
+    if ((activeOtp.attempts || 0) >= 5) {
+      await supabaseAdmin
+        .from('otp_codes')
+        .update({ used_at: new Date().toISOString() })
+        .eq('id', activeOtp.id);
+      return NextResponse.json(
+        { error: 'Maximum OTP attempts exceeded. Please request a new verification code.' },
+        { status: 429 }
+      );
+    }
+
     // 3. Verify match
     if (activeOtp.code_hash !== submittedHash) {
       // Increment attempt count
       const newAttempts = (activeOtp.attempts || 0) + 1;
-      await supabaseAdmin.from('otp_codes').update({ attempts: newAttempts }).eq('id', activeOtp.id);
+      const updateFields: Record<string, any> = { attempts: newAttempts };
+      if (newAttempts >= 5) {
+        updateFields.used_at = new Date().toISOString();
+      }
+      await supabaseAdmin.from('otp_codes').update(updateFields).eq('id', activeOtp.id);
 
       return NextResponse.json(
         { error: `Invalid verification code. Attempts remaining: ${Math.max(0, 5 - newAttempts)}` },
@@ -107,7 +124,7 @@ export async function POST(req: Request) {
       await supabaseAdmin.from('audit_log').insert({
         id: crypto.randomUUID(),
         action: mode === 'register' ? 'USER_REGISTERED' : 'USER_LOGIN',
-        target_id: profile?.id || cleanEmail,
+        target_id: profile?.id || null,
         details: { email: cleanEmail, phone: cleanPhone, role: validRole },
         timestamp: new Date().toISOString(),
       });
@@ -134,9 +151,17 @@ export async function POST(req: Request) {
       { headers: { 'Access-Control-Allow-Origin': '*' } }
     );
 
+    const signedToken = await signSessionToken({
+      id: profile?.id,
+      email: cleanEmail,
+      phone: cleanPhone,
+      role: validRole,
+      ts: Date.now(),
+    });
+
     response.cookies.set({
       name: 'sqa_session',
-      value: JSON.stringify({ email: cleanEmail, phone: cleanPhone, role: validRole, ts: Date.now() }),
+      value: signedToken,
       httpOnly: true,
       path: '/',
       maxAge: 60 * 60 * 24 * 7, // 7 days

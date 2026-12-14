@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { supabaseAdmin } from '@/lib/supabase';
+import { requireRole } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    const auth = await requireRole(req, ['admin']);
+    if ('errorResponse' in auth) return auth.errorResponse;
     // 1. Fetch profiles without exposing email addresses
     const { data: profiles, error: profErr } = await supabaseAdmin
       .from('profiles')
@@ -26,6 +30,24 @@ export async function GET() {
       .select('id, tester_id, started_at, app_url')
       .order('started_at', { ascending: false });
 
+    // 4. Derive latest persisted user status (active/inactive) from audit_log
+    const { data: userStatusLogs } = await supabaseAdmin
+      .from('audit_log')
+      .select('target_id, details, timestamp')
+      .eq('action', 'ADMIN_USER_UPDATED')
+      .order('timestamp', { ascending: false })
+      .limit(200);
+
+    const persistedStatusMap = new Map<string, string>();
+    for (const entry of userStatusLogs || []) {
+      if (entry.target_id && !persistedStatusMap.has(entry.target_id)) {
+        const s = (entry.details as any)?.status;
+        if (s === 'active' || s === 'inactive') {
+          persistedStatusMap.set(entry.target_id, s);
+        }
+      }
+    }
+
     const totalReports = reports || [];
     const totalSessions = sessions || [];
     const now = Date.now();
@@ -39,9 +61,9 @@ export async function GET() {
       const lastSessionTs = latestSession ? new Date(latestSession.started_at).getTime() : 0;
       const isExtensionConnected = (now - lastSessionTs) < (1000 * 60 * 60 * 24); // within 24h
 
-      // Reports assigned or submitted
-      const userReports = totalReports.filter((r) => r.assignee_id === prof.id || totalReports.length > 0);
-      const submittedCount = userReports.length > 0 ? (prof.id ? userReports.length : 1) : 0;
+      // Reports assigned directly to this user
+      const userReports = totalReports.filter((r) => r.assignee_id === prof.id);
+      const submittedCount = userReports.length;
       const processedCount = userReports.filter((r) => r.status === 'verified' || r.status === 'sent' || r.status === 'fixed').length;
 
       // Sanitized name (e.g. QA Architect / Lead / Tester with unique ID suffix)
@@ -52,7 +74,7 @@ export async function GET() {
         id: prof.id,
         name: displayName,
         role: prof.role || 'tester',
-        status: 'active',
+        status: persistedStatusMap.get(prof.id) || 'active',
         created_at: prof.created_at,
         last_activity: latestSession?.started_at || prof.created_at,
         extension_connected: isExtensionConnected,
@@ -72,6 +94,9 @@ export async function GET() {
 
 export async function PATCH(req: Request) {
   try {
+    const auth = await requireRole(req, ['admin']);
+    if ('errorResponse' in auth) return auth.errorResponse;
+
     const { user_id, status, role } = await req.json();
 
     if (!user_id) {
@@ -96,6 +121,7 @@ export async function PATCH(req: Request) {
 
     // Log administrative action in audit log
     await supabaseAdmin.from('audit_log').insert({
+      id: crypto.randomUUID(),
       action: 'ADMIN_USER_UPDATED',
       target_id: user_id,
       details: { status, role, updated_at: new Date().toISOString() },

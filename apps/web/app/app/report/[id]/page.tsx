@@ -16,6 +16,7 @@ import {
   Terminal,
   Trash2,
   Download,
+  Activity,
 } from 'lucide-react';
 import EventTimeline from '@/components/event-timeline';
 import ExportModal from '@/components/export-modal';
@@ -196,19 +197,48 @@ export default function ReportDetailPage() {
 
   if (loading) {
     return (
-      <div style={{ maxWidth: '960px', margin: '4rem auto', textAlign: 'center', color: '#6B7280' }}>
-        Loading report from Supabase PostgreSQL database...
+      <div
+        style={{
+          minHeight: 'calc(100vh - 65px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: '#07080A',
+          color: '#94A3B8',
+        }}
+      >
+        <div style={{ textAlign: 'center' }}>
+          <Activity size={30} className="animate-spin" color="#DC2626" style={{ margin: '0 auto 0.85rem' }} />
+          <p style={{ fontWeight: 600, fontSize: '0.9rem' }}>Loading Defect Specification from Supabase...</p>
+        </div>
       </div>
     );
   }
 
   if (error || !report) {
     return (
-      <div style={{ maxWidth: '960px', margin: '4rem auto', textAlign: 'center' }}>
-        <h2 style={{ color: '#DC2626', marginBottom: '1rem' }}>{error || 'Report not found'}</h2>
-        <Link href="/app" className="btn-primary">
-          Back to Tester Workspace
-        </Link>
+      <div
+        style={{
+          minHeight: 'calc(100vh - 65px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: '#07080A',
+          padding: '1.5rem',
+        }}
+      >
+        <div className="glass-panel" style={{ maxWidth: '480px', width: '100%', padding: '2rem', textAlign: 'center' }}>
+          <AlertOctagon size={34} color="#EF4444" style={{ margin: '0 auto 0.85rem' }} />
+          <h2 style={{ color: '#F8FAFC', fontSize: '1.25rem', fontWeight: 800, marginBottom: '0.5rem' }}>
+            {error || 'Report Not Found'}
+          </h2>
+          <p style={{ color: '#94A3B8', fontSize: '0.85rem', marginBottom: '1.35rem' }}>
+            This defect report may have been deleted or does not exist in the database.
+          </p>
+          <Link href="/app" className="btn-primary">
+            Back to Tester Workspace
+          </Link>
+        </div>
       </div>
     );
   }
@@ -280,11 +310,14 @@ export default function ReportDetailPage() {
             <div style={{ flex: '1 1 500px', minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.45rem', flexWrap: 'wrap' }}>
                 <span className={`badge-severity severity-${report.severity}`}>{report.severity.toUpperCase()}</span>
-                <span
+                <select
+                  value={report.status}
+                  onChange={(e) => handleUpdateStatus(e.target.value)}
+                  aria-label="Change defect status"
                   style={{
                     fontSize: '0.7rem',
                     fontWeight: 800,
-                    padding: '0.15rem 0.55rem',
+                    padding: '0.18rem 0.55rem',
                     borderRadius: '9999px',
                     background:
                       report.status === 'verified'
@@ -305,10 +338,18 @@ export default function ReportDetailPage() {
                           ? 'rgba(56, 189, 248, 0.35)'
                           : 'rgba(245, 158, 11, 0.35)'
                     }`,
+                    cursor: 'pointer',
+                    outline: 'none',
                   }}
                 >
-                  {report.status === 'verified' ? '✓ REPRODUCED & VERIFIED' : report.status.toUpperCase()}
-                </span>
+                  <option value="draft" style={{ background: '#0D1019', color: '#F8FAFC' }}>DRAFT</option>
+                  <option value="approved" style={{ background: '#0D1019', color: '#F8FAFC' }}>APPROVED</option>
+                  <option value="sent" style={{ background: '#0D1019', color: '#38BDF8' }}>SENT</option>
+                  <option value="open" style={{ background: '#0D1019', color: '#F8FAFC' }}>OPEN</option>
+                  <option value="in_progress" style={{ background: '#0D1019', color: '#FBBF24' }}>IN PROGRESS</option>
+                  <option value="fixed" style={{ background: '#0D1019', color: '#F8FAFC' }}>FIXED</option>
+                  <option value="verified" style={{ background: '#0D1019', color: '#4ADE80' }}>✓ VERIFIED</option>
+                </select>
                 {!report.ai_fallback && (
                   <span style={{ fontSize: '0.7rem', color: '#F87171', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                     <Sparkles size={11} /> OpenRouter Nemotron-3
@@ -487,7 +528,7 @@ export default function ReportDetailPage() {
                 )}
 
                 {/* Expected vs Actual */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem', marginBottom: '2rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem', marginBottom: '2rem' }}>
                   <div style={{ padding: '1.25rem', background: 'rgba(16, 185, 129, 0.08)', borderRadius: '12px', border: '1px solid rgba(16, 185, 129, 0.25)', borderLeft: '4px solid #10B981' }}>
                     <h3 style={{ fontSize: '0.775rem', fontWeight: 800, color: '#34D399', textTransform: 'uppercase', marginBottom: '0.5rem' }}>
                       Expected Behavior

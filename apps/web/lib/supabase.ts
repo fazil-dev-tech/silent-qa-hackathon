@@ -4,7 +4,7 @@ import crypto from 'crypto';
 const supabaseUrl =
   process.env.NEXT_PUBLIC_SUPABASE_URL ||
   process.env.SUPABASE_URL ||
-  'https://vdifshqatwyaycxhtbua.supabase.co';
+  'https://placeholder.supabase.co';
 
 // Use actual env key at runtime, or a well-formed build-time placeholder so Next.js static collection does not throw
 const supabaseServiceKey =
@@ -24,8 +24,8 @@ export const supabaseAdmin = createClient(
 );
 
 export const supabaseBrowserClient = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://vdifshqatwyaycxhtbua.supabase.co',
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZkaWZzaHFhdHd5YXljeGh0YnVhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI2NDA4NzEsImV4cCI6MjEwODIxNjg3MX0.ulux5a3yNbtQAkJcF2gOc4R7zLfHth466OylypG1mMk',
+  process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co',
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.build_placeholder',
   {
     realtime: {
       params: {

@@ -125,6 +125,9 @@ ${recentEventsSummary || 'No recent events recorded.'}
     ];
 
     let aiReply = '';
+    const chatTimeoutMs = Number(process.env.CHAT_TIMEOUT_MS ?? 10000);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), chatTimeoutMs);
     try {
       const aiRes = await fetch(`${baseUrl}/chat/completions`, {
         method: 'POST',
@@ -140,6 +143,7 @@ ${recentEventsSummary || 'No recent events recorded.'}
           temperature: 0.35,
           max_tokens: 2500,
         }),
+        signal: controller.signal,
       });
 
       if (aiRes.ok) {
@@ -148,6 +152,8 @@ ${recentEventsSummary || 'No recent events recorded.'}
       }
     } catch (e: any) {
       console.warn('OpenRouter Chat Copilot fallback triggered:', e?.message);
+    } finally {
+      clearTimeout(timer);
     }
 
     // 4. Deterministic Intelligent Fallback if API key quota exceeded or offline

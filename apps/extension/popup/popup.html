@@ -5,24 +5,24 @@
   <title>Silent QA Flight Recorder</title>
   <style>
     :root {
-      --bg: #FFF8F8;
-      --card-bg: #FFFFFF;
+      --bg: #07080A;
+      --card-bg: rgba(13, 16, 25, 0.96);
       --red-600: #DC2626;
       --red-500: #EF4444;
-      --red-100: #FEE2E2;
-      --red-50: #FEF2F2;
-      --green-700: #047857;
-      --green-600: #059669;
-      --green-100: #D1FAE5;
-      --green-50: #ECFDF5;
-      --amber-700: #B45309;
-      --amber-600: #D97706;
-      --amber-50: #FFFBEB;
-      --ink: #111827;
-      --ink-2: #4B5563;
-      --ink-3: #9CA3AF;
-      --border: rgba(220, 38, 38, 0.14);
-      --shadow: 0 10px 26px rgba(220, 38, 38, 0.1);
+      --red-100: rgba(220, 38, 38, 0.2);
+      --red-50: rgba(220, 38, 38, 0.12);
+      --green-700: #86EFAC;
+      --green-600: #4ADE80;
+      --green-100: rgba(16, 185, 129, 0.25);
+      --green-50: rgba(16, 185, 129, 0.12);
+      --amber-700: #FCD34D;
+      --amber-600: #F59E0B;
+      --amber-50: rgba(245, 158, 11, 0.12);
+      --ink: #F8FAFC;
+      --ink-2: #CBD5E1;
+      --ink-3: #94A3B8;
+      --border: rgba(255, 255, 255, 0.1);
+      --shadow: 0 16px 36px rgba(0, 0, 0, 0.75);
     }
 
     * {
@@ -38,13 +38,16 @@
     }
 
     html, body {
-      width: 360px;
+      width: 368px;
+      max-height: 595px;
       margin: 0;
       padding: 0.8rem 0.9rem;
       background: var(--bg);
+      background-image: radial-gradient(ellipse 90% 50% at 50% 0%, rgba(220, 38, 38, 0.14), rgba(7, 8, 10, 0.98));
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
       color: var(--ink);
-      overflow: hidden;
+      overflow-x: hidden;
+      overflow-y: auto;
       scrollbar-width: none;
       -webkit-font-smoothing: antialiased;
     }
@@ -78,9 +81,9 @@
 
     /* Master Toggle Pill */
     .rec-toggle {
-      border: 1px solid #86EFAC;
+      border: 1px solid rgba(74, 222, 128, 0.35);
       background: var(--green-50);
-      color: #166534;
+      color: var(--green-600);
       font-size: 0.72rem;
       font-weight: 700;
       padding: 0.22rem 0.65rem;
@@ -117,8 +120,8 @@
     .rec-toggle.is-paused {
       background: var(--amber-50);
       color: var(--amber-700);
-      border-color: #FDE68A;
-      box-shadow: 0 1px 4px rgba(217, 119, 6, 0.12);
+      border-color: rgba(245, 158, 11, 0.4);
+      box-shadow: 0 1px 4px rgba(217, 119, 6, 0.15);
     }
 
     .rec-toggle.is-paused .rec-dot {
@@ -158,8 +161,8 @@
       justify-content: space-between;
       gap: 0.4rem;
       padding: 0.35rem 0.55rem;
-      background: #F9FAFB;
-      border: 1px solid rgba(17, 24, 39, 0.08);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 7px;
       margin-bottom: 0.55rem;
       font-size: 0.73rem;
@@ -196,12 +199,12 @@
       display: inline-flex;
       align-items: center;
       gap: 0.25rem;
-      background: #FFF1F2;
-      border: 1px solid rgba(220, 38, 38, 0.15);
+      background: rgba(220, 38, 38, 0.15);
+      border: 1px solid rgba(220, 38, 38, 0.3);
       border-radius: 9999px;
       padding: 0.12rem 0.45rem;
       font-size: 0.68rem;
-      color: var(--red-600);
+      color: #FCA5A5;
       font-weight: 700;
       white-space: nowrap;
     }
@@ -225,15 +228,15 @@
     }
 
     .btn-icon-link:hover {
-      color: var(--red-600);
-      background: #FEE2E2;
+      color: #FCA5A5;
+      background: rgba(220, 38, 38, 0.22);
     }
 
     /* Recent Flight Log / Detected Issues Box */
     .recent-box {
       margin-bottom: 0.55rem;
-      border: 1px solid rgba(17, 24, 39, 0.08);
-      background: #FAFAFA;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.03);
       border-radius: 8px;
       padding: 0.45rem 0.55rem;
     }
@@ -287,8 +290,8 @@
     }
 
     .recent-chip {
-      background: #FFFFFF;
-      border: 1px solid rgba(17, 24, 39, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 6px;
       padding: 0.25rem 0.45rem;
       cursor: pointer;
@@ -301,15 +304,15 @@
     }
 
     .recent-chip:hover {
-      border-color: var(--red-600);
-      background: #FFF5F5;
+      border-color: rgba(220, 38, 38, 0.5);
+      background: rgba(220, 38, 38, 0.12);
       transform: translateX(1px);
     }
 
     .recent-chip.is-selected {
       border-color: var(--green-600);
       background: var(--green-50);
-      box-shadow: 0 0 0 1px var(--green-600);
+      box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.5);
     }
 
     .chip-icon {
@@ -317,12 +320,14 @@
       flex-shrink: 0;
     }
 
-    .chip-info {
+    .chip-info,
+    .chip-body {
       flex: 1;
       min-width: 0;
     }
 
-    .chip-title {
+    .chip-title,
+    .chip-label {
       font-weight: 700;
       color: var(--ink);
       white-space: nowrap;
@@ -346,8 +351,8 @@
 
     /* Bound Target Pill */
     .bound-target-pill {
-      background: #ECFDF5;
-      border: 1px solid #A7F3D0;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(74, 222, 128, 0.35);
       border-radius: 6px;
       padding: 0.25rem 0.45rem;
       display: flex;
@@ -356,7 +361,7 @@
       margin-bottom: 0.45rem;
       font-size: 0.72rem;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      color: #065F46;
+      color: #86EFAC;
     }
 
     .bound-text {
@@ -370,7 +375,7 @@
     .btn-clear-target {
       background: none;
       border: none;
-      color: #065F46;
+      color: #86EFAC;
       font-weight: 800;
       cursor: pointer;
       font-size: 0.75rem;
@@ -392,8 +397,8 @@
     .phrase-chip {
       flex-shrink: 0;
       white-space: nowrap;
-      background: #F3F4F6;
-      border: 1px solid rgba(17, 24, 39, 0.1);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 9999px;
       padding: 0.2rem 0.55rem;
       font-size: 0.68rem;
@@ -404,9 +409,9 @@
     }
 
     .phrase-chip:hover {
-      background: #FEE2E2;
-      border-color: #F87171;
-      color: var(--red-600);
+      background: rgba(220, 38, 38, 0.2);
+      border-color: rgba(248, 113, 113, 0.5);
+      color: #FCA5A5;
       transform: translateY(-1px);
     }
 
@@ -421,7 +426,9 @@
 
     textarea {
       width: 100%;
-      border: 1px solid rgba(17, 24, 39, 0.16);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--ink);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 8px;
       padding: 0.5rem 0.6rem;
       font-size: 0.8rem;
@@ -435,8 +442,8 @@
     }
 
     textarea:focus {
-      border-color: var(--red-600);
-      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12);
+      border-color: var(--red-500);
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.25);
     }
 
     /* Buttons */
@@ -480,15 +487,15 @@
     }
 
     .btn-secondary {
-      background: #FFFFFF;
+      background: rgba(255, 255, 255, 0.06);
       color: var(--ink);
-      border: 1px solid rgba(17, 24, 39, 0.18) !important;
+      border: 1px solid rgba(255, 255, 255, 0.15) !important;
     }
 
     .btn-secondary:hover {
-      border-color: var(--red-600) !important;
-      color: var(--red-600);
-      background: #FFF5F5;
+      border-color: rgba(248, 113, 113, 0.6) !important;
+      color: #FCA5A5;
+      background: rgba(220, 38, 38, 0.15);
     }
 
     /* Status Text */
@@ -511,8 +518,8 @@
       height: 33px;
       margin-top: 0.45rem;
       font-size: 0.76rem;
-      background: #F9FAFB;
-      border: 1px solid rgba(17, 24, 39, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 7px;
       font-weight: 700;
       color: var(--ink);
@@ -525,15 +532,15 @@
     }
 
     .btn-workspace:hover {
-      background: #FFFFFF;
-      border-color: var(--red-600);
-      color: var(--red-600);
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #38BDF8;
     }
 
     /* Session Metadata Footer */
     .session-meta {
       margin-top: 0.5rem;
-      border-top: 1px solid rgba(17, 24, 39, 0.08);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
       padding-top: 0.4rem;
       display: flex;
       justify-content: space-between;
@@ -585,14 +592,14 @@
     </div>
 
     <!-- Active Uplink Gateway Bar with One-Click Preset Switchers -->
-    <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.35rem 0.55rem; background: #F3F4F6; border-radius: 8px; margin-bottom: 0.55rem; font-size: 0.68rem; border: 1px solid #E5E7EB;">
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.35rem 0.55rem; background: rgba(255, 255, 255, 0.04); border-radius: 8px; margin-bottom: 0.55rem; font-size: 0.68rem; border: 1px solid rgba(255, 255, 255, 0.08);">
       <div style="display: flex; align-items: center; gap: 0.3rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;">
-        <span style="color: #6B7280; font-weight: 700;">Uplink:</span>
-        <span id="gateway-label" style="color: #1F2937; font-weight: 700; font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="Target Backend API">https://hhhcct.vercel.app</span>
+        <span style="color: #94A3B8; font-weight: 700;">Uplink:</span>
+        <span id="gateway-label" style="color: #38BDF8; font-weight: 700; font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="Target Backend API">https://hhhcct.vercel.app</span>
       </div>
       <div style="display: flex; gap: 0.25rem; flex-shrink: 0;">
-        <button id="btn-quick-switch-local" type="button" title="Switch target to Localhost (http://localhost:3000)" style="background: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 4px; padding: 0.15rem 0.4rem; font-size: 0.65rem; font-weight: 700; cursor: pointer; color: #374151;">💻 Local</button>
-        <button id="btn-quick-switch-cloud" type="button" title="Switch target to Cloud Production (hhhcct.vercel.app)" style="background: #EEF2FF; border: 1px solid #C7D2FE; border-radius: 4px; padding: 0.15rem 0.4rem; font-size: 0.65rem; font-weight: 700; cursor: pointer; color: #4338CA;">☁️ Cloud</button>
+        <button id="btn-quick-switch-local" type="button" title="Switch target to Localhost (http://localhost:3000)" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 4px; padding: 0.15rem 0.4rem; font-size: 0.65rem; font-weight: 700; cursor: pointer; color: #CBD5E1;">💻 Local</button>
+        <button id="btn-quick-switch-cloud" type="button" title="Switch target to Cloud Production (hhhcct.vercel.app)" style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 4px; padding: 0.15rem 0.4rem; font-size: 0.65rem; font-weight: 700; cursor: pointer; color: #38BDF8;">☁️ Cloud</button>
       </div>
     </div>
 

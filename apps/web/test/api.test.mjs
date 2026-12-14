@@ -7,6 +7,7 @@ import { generatePlaywrightReproductionScript } from '../../../packages/shared/s
 import { buildFallbackReport } from '../lib/llm.ts';
 import { renderReportEmailHtml, renderOtpEmailHtml } from '../lib/mail.ts';
 import { ensureUUID } from '../lib/supabase.ts';
+import { signSessionToken, verifySessionToken } from '../lib/session.ts';
 
 test('Phase 3 - API Ingest: Validates and enriches event batches', () => {
   const batch = {
@@ -371,6 +372,48 @@ test('Phase 4 - Flight Session Selection Stability: Prevents background sync fro
     'session_top_brand_new_0',
     'Safely falls back to top session only when user-selected session no longer exists'
   );
+});
+
+test('Phase 5 - Security: Signs and verifies sqa_session tokens while rejecting forged payloads', async () => {
+  const token = await signSessionToken({
+    id: '22222222-2222-2222-2222-222222222222',
+    name: 'TGVINCENZO',
+    role: 'admin',
+    ts: Date.now(),
+  });
+
+  const verified = await verifySessionToken(token);
+  assert.ok(verified);
+  assert.strictEqual(verified.role, 'admin');
+  assert.strictEqual(verified.name, 'TGVINCENZO');
+
+  // Unsigned raw JSON cookie forgery must fail
+  assert.strictEqual(await verifySessionToken('{"role":"admin","name":"attacker"}'), null);
+  // Tampered signature must fail
+  assert.strictEqual(await verifySessionToken(`${token.split('.')[0]}.tampered_sig`), null);
+  // Expired token must fail
+  const expired = await signSessionToken({ role: 'tester', ts: Date.now() - 20000, exp: Date.now() - 1000 });
+  assert.strictEqual(await verifySessionToken(expired), null);
+});
+
+test('Phase 5 - Security: Escapes HTML markup inside defect report emails', () => {
+  const xssReport = {
+    id: 'rep_xss_1',
+    title: '<script>alert(1)</script> Checkout Bug',
+    severity: 'high',
+    steps: ['<img src=x onerror=alert(2)>'],
+    expected: 'Safe text',
+    actual: '<b>Injected</b>',
+  };
+  const html = renderReportEmailHtml(xssReport, {
+    publicUrl: 'javascript:alert(3)',
+    customMessage: '<script>steal()</script>',
+  });
+
+  assert.strictEqual(html.includes('<script>alert(1)</script>'), false);
+  assert.strictEqual(html.includes('<script>steal()</script>'), false);
+  assert.strictEqual(html.includes('href="javascript:'), false);
+  assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
 });
 
 

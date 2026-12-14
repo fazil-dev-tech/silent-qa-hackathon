@@ -6,16 +6,20 @@ export const isSmtpConfigured = Boolean(
   process.env.SMTP_HOST &&
   process.env.SMTP_HOST !== 'smtp.example.com' &&
   process.env.SMTP_USER &&
-  process.env.SMTP_USER !== 'user'
+  process.env.SMTP_USER !== 'user' &&
+  process.env.SMTP_PASS
 );
+
+const smtpPort = Number(process.env.SMTP_PORT ?? 465);
+const smtpSecure = process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : smtpPort === 465;
 
 export const transport = nodemailer.createTransport({
   host: process.env.SMTP_HOST || 'smtp.gmail.com',
-  port: Number(process.env.SMTP_PORT ?? 465),
-  secure: process.env.SMTP_SECURE === 'true' || process.env.SMTP_PORT === '465',
+  port: smtpPort,
+  secure: smtpSecure,
   auth: {
-    user: process.env.SMTP_USER || 'mohamedfazilpasha156@gmail.com',
-    pass: process.env.SMTP_PASS || 'mfwsvobjkejsycbg',
+    user: process.env.SMTP_USER || '',
+    pass: process.env.SMTP_PASS || '',
   },
   pool: true,
   maxConnections: 3,
@@ -24,6 +28,25 @@ export const transport = nodemailer.createTransport({
   greetingTimeout: 4000,
   socketTimeout: 6000,
 });
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeHref(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return escapeHtml(parsed.toString());
+    }
+  } catch {}
+  return '#';
+}
 
 export interface RenderEmailOptions {
   publicUrl: string;
@@ -68,12 +91,25 @@ export function renderReportEmailHtml(
   const confidence = report.confidence ? `${report.confidence.toUpperCase()} CONFIDENCE` : 'HIGH CONFIDENCE';
   const rootCause = report.root_cause || report.root_cause_hypothesis || 'Causal telemetry indicates concurrent state mutation or unhandled exception.';
 
+  const safeTitle = escapeHtml(report.title || 'Defect Report');
+  const safeRawNote = escapeHtml(rawNote);
+  const safeTester = escapeHtml(testerName);
+  const safeDevice = escapeHtml(deviceTag);
+  const safeAppUrl = escapeHtml(report.app_url || 'Active Flight Session');
+  const safeCustomMessage = customMessage ? escapeHtml(customMessage) : '';
+  const safeHash = escapeHtml(hash);
+  const safeRootCause = escapeHtml(rootCause);
+  const safeExpected = escapeHtml(report.expected || 'Action executes without error.');
+  const safeActual = escapeHtml(report.actual || 'Anomaly detected in telemetry.');
+  const safeSuggestedFix = report.suggested_fix ? escapeHtml(report.suggested_fix) : '';
+  const safePublicUrl = sanitizeHref(publicUrl);
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>[DEFECT] ${report.title}</title>
+  <title>[DEFECT] ${safeTitle}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #0B0F19; margin: 0; padding: 24px 12px; color: #E2E8F0; }
     .card { max-width: 680px; margin: 0 auto; background: #0F172A; border-radius: 14px; border: 1.5px solid #1E293B; overflow: hidden; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); }
@@ -110,23 +146,23 @@ export function renderReportEmailHtml(
   <div class="card">
     <div class="header-strip">
       <span>⚡ SILENT QA • CANONICAL DEFECT DISPATCH</span>
-      <span>${report.id ? report.id.slice(0, 8) : 'REPORT'}</span>
+      <span>${escapeHtml(report.id ? String(report.id).slice(0, 8) : 'REPORT')}</span>
     </div>
     <div class="content">
       <div class="badge-row">
-        <span class="pill pill-sev">SEVERITY: ${severityLabel}</span>
-        <span class="pill pill-conf">${confidence}</span>
-        <span class="pill pill-sha">🔒 ${hash.slice(0, 18)}...</span>
+        <span class="pill pill-sev">SEVERITY: ${escapeHtml(severityLabel)}</span>
+        <span class="pill pill-conf">${escapeHtml(confidence)}</span>
+        <span class="pill pill-sha">🔒 ${escapeHtml(hash.slice(0, 18))}...</span>
       </div>
 
-      <h1>${report.title}</h1>
+      <h1>${safeTitle}</h1>
       <div class="meta-line">
-        Reported by <strong>${testerName}</strong> • Device: <strong>${deviceTag}</strong> • Target: <strong>${report.app_url || 'Active Flight Session'}</strong>
+        Reported by <strong>${safeTester}</strong> • Device: <strong>${safeDevice}</strong> • Target: <strong>${safeAppUrl}</strong>
       </div>
 
-      ${customMessage ? `
+      ${safeCustomMessage ? `
       <div class="custom-msg-box">
-        <strong>Note from Tester:</strong> &ldquo;${customMessage}&rdquo;
+        <strong>Note from Tester:</strong> &ldquo;${safeCustomMessage}&rdquo;
       </div>
       ` : ''}
 
@@ -135,11 +171,11 @@ export function renderReportEmailHtml(
         <tr>
           <td class="compare-col compare-raw">
             <div class="section-title" style="color: #EF4444;">RAW HUMAN NOTE (INPUT)</div>
-            <div style="font-size: 13px; font-style: italic; color: #E2E8F0;">&ldquo;${rawNote}&rdquo;</div>
+            <div style="font-size: 13px; font-style: italic; color: #E2E8F0;">&ldquo;${safeRawNote}&rdquo;</div>
           </td>
           <td class="compare-col compare-ai">
             <div class="section-title" style="color: #10B981;">AI-ENHANCED SPECIFICATION</div>
-            <div style="font-size: 13px; font-weight: 700; color: #F8FAFC;">${report.title}</div>
+            <div style="font-size: 13px; font-weight: 700; color: #F8FAFC;">${safeTitle}</div>
           </td>
         </tr>
       </table>
@@ -148,7 +184,7 @@ export function renderReportEmailHtml(
       <div class="steps-box">
         <div class="section-title" style="color: #60A5FA; margin-bottom: 10px;">VERIFIED STEPS TO REPRODUCE:</div>
         <ol>
-          ${(report.steps || ['Trigger tested action in browser']).map((s: string) => `<li>${s.replace(/^\[Tester:[^\]]+\]\s*/, '')}</li>`).join('')}
+          ${(report.steps || ['Trigger tested action in browser']).map((s: string) => `<li>${escapeHtml(String(s).replace(/^\[Tester:[^\]]+\]\s*/, ''))}</li>`).join('')}
         </ol>
       </div>
 
@@ -157,11 +193,11 @@ export function renderReportEmailHtml(
         <tr>
           <td class="result-col expected-col">
             <div class="section-title" style="color: #10B981;">EXPECTED BEHAVIOR</div>
-            <div style="font-size: 13px; color: #F1F5F9; line-height: 1.45;">${report.expected || 'Action executes without error.'}</div>
+            <div style="font-size: 13px; color: #F1F5F9; line-height: 1.45;">${safeExpected}</div>
           </td>
           <td class="result-col actual-col">
             <div class="section-title" style="color: #EF4444;">ACTUAL OBSERVED</div>
-            <div style="font-size: 13px; color: #F1F5F9; line-height: 1.45;">${report.actual || 'Anomaly detected in telemetry.'}</div>
+            <div style="font-size: 13px; color: #F1F5F9; line-height: 1.45;">${safeActual}</div>
           </td>
         </tr>
       </table>
@@ -169,24 +205,24 @@ export function renderReportEmailHtml(
       <!-- Root Cause Hypothesis -->
       <div class="hypothesis-box">
         <div class="section-title" style="color: #F59E0B; margin-bottom: 4px;">ROOT CAUSE HYPOTHESIS:</div>
-        <div>${rootCause}</div>
+        <div>${safeRootCause}</div>
       </div>
 
-      ${report.suggested_fix ? `
+      ${safeSuggestedFix ? `
       <!-- AI Auto-Fix Code Patch -->
       <div>
         <div class="section-title" style="color: #10B981; margin-bottom: 6px;">✨ AI AUTO-FIX CODE PATCH (EXPERIMENTAL):</div>
-        <pre class="fix-box"><code>${report.suggested_fix}</code></pre>
+        <pre class="fix-box"><code>${safeSuggestedFix}</code></pre>
       </div>
       ` : ''}
 
       <div class="btn-wrap">
-        <a href="${publicUrl}" class="btn">View Interactive Report &amp; Run Playwright Probe &rarr;</a>
+        <a href="${safePublicUrl}" class="btn">View Interactive Report &amp; Run Playwright Probe &rarr;</a>
       </div>
 
       <div class="footer">
         Automated flight telemetry captured and cryptographically verified by Silent QA.<br>
-        SHA-256 Digest: ${hash}
+        SHA-256 Digest: ${safeHash}
       </div>
     </div>
   </div>
@@ -226,7 +262,7 @@ export function renderOtpEmailHtml(code: string, purpose: 'login' | 'register'):
       <p class="subtitle">Use the verification code below to securely verify your email address and access the Silent QA platform.</p>
       
       <div class="otp-box">
-        <div class="otp-code">${code}</div>
+        <div class="otp-code">${escapeHtml(code)}</div>
         <div class="expiry">Expires in 10 minutes • Single-use only</div>
       </div>
 
@@ -247,7 +283,7 @@ export async function sendOtpMail(to: string, code: string, purpose: 'login' | '
   const html = renderOtpEmailHtml(code, purpose);
 
   return transport.sendMail({
-    from: process.env.MAIL_FROM || 'Silent QA <mohamedfazilpasha156@gmail.com>',
+    from: process.env.MAIL_FROM || (process.env.SMTP_USER ? `Silent QA <${process.env.SMTP_USER}>` : 'Silent QA <noreply@silentqa.local>'),
     to,
     subject,
     html,

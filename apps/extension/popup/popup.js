@@ -49,6 +49,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     const clean = (url || '').replace(/\/api\/ingest\/?$/, '').replace(/\/+$/, '');
     gatewayLabel.textContent = clean || CLOUD_PROD_URL;
     gatewayLabel.title = `Current Target Gateway: ${clean || CLOUD_PROD_URL}`;
+    const isLocal = clean.includes('localhost:3000');
+    if (btnQuickSwitchLocal && btnQuickSwitchCloud) {
+      btnQuickSwitchLocal.style.borderColor = isLocal ? '#4ADE80' : 'rgba(255,255,255,0.14)';
+      btnQuickSwitchLocal.style.color = isLocal ? '#4ADE80' : '#CBD5E1';
+      btnQuickSwitchLocal.style.background = isLocal ? 'rgba(22,163,74,0.18)' : 'rgba(255,255,255,0.06)';
+      btnQuickSwitchCloud.style.borderColor = !isLocal ? '#38BDF8' : 'rgba(255,255,255,0.14)';
+      btnQuickSwitchCloud.style.color = !isLocal ? '#38BDF8' : '#CBD5E1';
+      btnQuickSwitchCloud.style.background = !isLocal ? 'rgba(56,189,248,0.18)' : 'rgba(255,255,255,0.06)';
+    }
   }
 
   // 1. Identify active tab host & origin
@@ -338,6 +347,16 @@ document.addEventListener('DOMContentLoaded', async () => {
       updateStatus('Could not activate picker on this page', '#DC2626');
     }
   });
+
+  // Keyboard shortcut: Ctrl/Cmd + Enter submits defect note
+  if (noteInput) {
+    noteInput.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !submitBtn.disabled) {
+        e.preventDefault();
+        submitBtn.click();
+      }
+    });
+  }
 
   // 7. Submit complaint note with auto-failover & full tester attribution
   submitBtn.addEventListener('click', async () => {
