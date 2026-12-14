@@ -168,16 +168,28 @@ document.addEventListener('DOMContentLoaded', async () => {
       'sqa_recording_enabled',
       'sqa_recent_interactions',
       'sqa_stats',
+      'sqa_picked_selector',
+      'sqa_picked_at',
     ],
     (stored) => {
-      // Ensure activeEndpoint is always valid; default to Cloud Production
+      // Preserve explicit localhost/cloud choice; migrate legacy dpdns.org ingest or unset defaults to Cloud
       let activeEndpoint = stored.api_endpoint;
-      if (!activeEndpoint || activeEndpoint.includes('localhost:3000') || activeEndpoint.includes('silentai.dpdns.org')) {
+      if (!activeEndpoint || activeEndpoint.includes('silentai.dpdns.org')) {
         activeEndpoint = CLOUD_PROD_API;
         chrome.storage.local.set({ api_endpoint: activeEndpoint });
       }
 
       setGatewayLabel(activeEndpoint);
+
+      // Hydrate recently picked DOM element (within 10 minutes)
+      if (
+        stored.sqa_picked_selector &&
+        (!stored.sqa_picked_at || Date.now() - Number(stored.sqa_picked_at) < 10 * 60 * 1000)
+      ) {
+        currentPickedSelector = stored.sqa_picked_selector;
+        boundText.textContent = currentPickedSelector;
+        boundTargetPill.style.display = 'flex';
+      }
 
       // Recording state
       if (typeof stored.sqa_recording_enabled === 'boolean') {
@@ -295,6 +307,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     currentPickedSelector = '';
     currentRecentEventId = '';
     boundTargetPill.style.display = 'none';
+    chrome.storage.local.remove(['sqa_picked_selector', 'sqa_picked_at']);
     document.querySelectorAll('.recent-chip').forEach((c) => c.classList.remove('is-selected'));
   });
 
@@ -384,29 +397,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         chrome.storage.local.set({ session_id: activeSessionId });
       }
 
-      // Build candidate base URLs with Cloud Production priority
+      // Build candidate base URLs prioritizing user's configured gateway, with Cloud failover
       const candidateBases = [];
 
-      // 1. Configured endpoint if explicitly set and not localhost/shop
+      // 1. Honor explicitly configured endpoint first (Cloud or Localhost)
       if (stored.api_endpoint) {
         const configuredBase = stored.api_endpoint.replace(/\/api\/ingest\/?$/, '').replace(/\/+$/, '');
-        if (
-          configuredBase &&
-          !configuredBase.includes('localhost:3000') &&
-          !configuredBase.includes('silentai.dpdns.org')
-        ) {
+        if (configuredBase && !configuredBase.includes('silentai.dpdns.org')) {
           candidateBases.push(configuredBase);
         }
       }
 
-      // 2. Official Cloud Production (primary server)
+      // 2. Fallback to Cloud Production if primary fails or was unset
       if (!candidateBases.includes(CLOUD_PROD_URL)) {
         candidateBases.push(CLOUD_PROD_URL);
-      }
-
-      // 3. Localhost fallback if configured
-      if (stored.api_endpoint && stored.api_endpoint.includes('localhost:3000')) {
-        candidateBases.push('http://localhost:3000');
       }
 
       let success = false;
@@ -461,6 +465,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             currentPickedSelector = '';
             currentRecentEventId = '';
             boundTargetPill.style.display = 'none';
+            chrome.storage.local.remove(['sqa_picked_selector', 'sqa_picked_at']);
 
             // Automatically open report in browser workspace
             setTimeout(() => {

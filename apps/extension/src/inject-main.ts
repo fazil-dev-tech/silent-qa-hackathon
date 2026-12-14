@@ -227,10 +227,20 @@
     );
   });
 
+  function safeFormatArg(arg: unknown): string {
+    if (typeof arg !== 'object' || arg === null) return String(arg);
+    if (arg instanceof Error) return arg.stack || arg.message || String(arg);
+    try {
+      return JSON.stringify(arg);
+    } catch {
+      return String(arg);
+    }
+  }
+
   // 5. Console Error & Warning Interception
   const origError = console.error;
   console.error = function (...args) {
-    const msg = args.map((a) => (typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ');
+    const msg = args.map(safeFormatArg).join(' ');
     relay(
       'error',
       {
@@ -248,7 +258,7 @@
 
   const origWarn = console.warn;
   console.warn = function (...args) {
-    const msg = args.map((a) => (typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ');
+    const msg = args.map(safeFormatArg).join(' ');
     relay(
       'warning',
       {

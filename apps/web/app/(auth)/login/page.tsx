@@ -26,7 +26,9 @@ export const dynamic = 'force-dynamic';
 function AuthForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTarget = searchParams?.get('redirect') || null;
+  const rawRedirect = searchParams?.get('redirect') || null;
+  const redirectTarget =
+    rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : null;
 
   // Active Login Method: 'tester' (Email & Mobile OTP) or 'admin' (ID & Password)
   const [authMethod, setAuthMethod] = useState<'tester' | 'admin'>('tester');

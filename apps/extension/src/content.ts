@@ -523,6 +523,12 @@
         cleanupPicker();
 
         const selector = getSelector((e.target as Element) || document.body);
+        try {
+          chrome.storage?.local?.set({
+            sqa_picked_selector: selector,
+            sqa_picked_at: Date.now(),
+          });
+        } catch {}
         sendResponse({ selector });
       }
 

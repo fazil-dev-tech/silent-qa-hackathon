@@ -71,7 +71,7 @@ chrome.storage.local.get(
     if (res.session_id) sessionId = res.session_id;
     if (res.session_start_ts) sessionStartTs = Number(res.session_start_ts);
     if (res.api_endpoint) {
-      if (res.api_endpoint === 'http://localhost:3000/api/ingest') {
+      if (res.api_endpoint.includes('silentai.dpdns.org')) {
         apiEndpoint = 'https://hhhcct.vercel.app/api/ingest';
         chrome.storage.local.set({ api_endpoint: apiEndpoint });
       } else {
