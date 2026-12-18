@@ -1,5 +1,9 @@
 <div align="center">
 
+<img src="docs/assets/hero-banner.svg" alt="Silent QA — Enterprise Autonomous Defect Description Enhancer" width="100%" />
+
+<br />
+
 # ⚡ Silent QA: Enterprise Autonomous Defect Description Enhancer
 ### *Sub-Second Browser Flight Recorder • AI Causal Synthesis • Deterministic Playwright Test Generator*
 
@@ -719,8 +723,8 @@ hhhcct/
 
 ### 2. Clone and Install Dependencies
 ```bash
-git clone https://github.com/fazil-dev-tech/silent-qa-enterprise.git
-cd silent-qa
+git clone https://github.com/fazil-dev-tech/silent-qa-hackathon.git
+cd silent-qa-hackathon
 npm install
 ```
 
